@@ -6,10 +6,10 @@ import { useEffect, useRef } from 'react';
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const A = hex(a), B = hex(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'; };
 
-export default function Sea({ storm = 0.7, fog = 0, light = false, stars = false, lighthouse = true, beamRef = null, shipLit = false }) {
+export default function Sea({ storm = 0.7, fog = 0, light = false, stars = false, lighthouse = true, beamRef = null, shipLit = false, horizon = 0.6 }) {
   const ref = useRef(null);
-  const target = useRef({ storm, fog, light, stars, lighthouse, beamRef, shipLit });
-  target.current = { storm, fog, light, stars, lighthouse, beamRef, shipLit };
+  const target = useRef({ storm, fog, light, stars, lighthouse, beamRef, shipLit, horizon });
+  target.current = { storm, fog, light, stars, lighthouse, beamRef, shipLit, horizon };
 
   useEffect(() => {
     const cv = ref.current, ctx = cv.getContext('2d');
@@ -38,12 +38,13 @@ export default function Sea({ storm = 0.7, fog = 0, light = false, stars = false
       const t = reduce ? 3 : (now - start) / 1000, m = target.current;
       const ease = (k, v) => { cur[k] += (v - cur[k]) * Math.min(1, dt * 1.2); };
       ease('storm', m.storm); ease('fog', m.fog); ease('light', m.light ? 1 : 0); ease('stars', m.stars ? 1 : 0); ease('lh', m.lighthouse ? 1 : 0);
-      const S = cur.storm, horizon = h * 0.6;
+      const S = cur.storm, horizon = h * (m.horizon || 0.6);
 
       const g = ctx.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, mix('#14254a', '#060b16', S));
-      g.addColorStop(0.58, mix('#2a3f66', '#0d1830', S));
-      g.addColorStop(0.6, '#0b1a2e'); g.addColorStop(1, '#040912');
+      const hzf = m.horizon || 0.6;
+      g.addColorStop(Math.max(0.01, hzf - 0.02), mix('#2a3f66', '#0d1830', S));
+      g.addColorStop(hzf, '#0b1a2e'); g.addColorStop(1, '#040912');
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
 
       if (cur.stars > 0.01) {
@@ -107,7 +108,7 @@ export default function Sea({ storm = 0.7, fog = 0, light = false, stars = false
 
       // seen from inside the tower: her own beam, fanning out over the water
       if (m.beamRef && typeof m.beamRef.current === 'number') {
-        const a = (m.beamRef.current * Math.PI) / 180, ox = w / 2, oy = h * 1.05, len = h * 1.4;
+        const a = (m.beamRef.current * Math.PI) / 180, ox = w / 2, oy = hzf < 0.3 ? horizon + h * 0.14 : h * 1.05, len = h * 1.4;
         const gg = ctx.createRadialGradient(ox, oy, 0, ox, oy, len);
         gg.addColorStop(0, 'rgba(255,222,150,.55)'); gg.addColorStop(1, 'rgba(255,222,150,0)');
         ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(ox, oy);
