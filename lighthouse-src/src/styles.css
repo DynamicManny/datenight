@@ -156,7 +156,7 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .lens.on { border-color: var(--sodium); background: rgba(255, 181, 46, .16); }
 .lensdial { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; margin: 4px auto 0; max-width: 330px; }
 .lensdial svg { width: 100%; display: block; }
-.dialhint { position: absolute; left: 0; right: 0; bottom: -2px; text-align: center; font-family: var(--fell); font-style: italic; color: #efe3c8; pointer-events: none; }
+.dialhint { position: static; display: block; margin-top: 2px; left: 0; right: 0; bottom: -2px; text-align: center; font-family: var(--fell); font-style: italic; color: #efe3c8; pointer-events: none; }
 .radiosw { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; border-radius: 6px 18px 6px 18px; background: rgba(7, 19, 25, .85); border: 1.5px solid var(--rule); }
 .radiosw.on { border-color: var(--good); }
 .rsic { width: 38px; height: 38px; }
@@ -358,3 +358,80 @@ h1, h2, h3 { margin: 0; font-weight: 400; }
 .award b { display: block; font-family: var(--fell); font-weight: 400; font-size: 1.25rem; color: var(--glow); }
 .award span { font-size: .95rem; color: var(--mist); }
 .whalenote { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; padding: 8px 14px; border-radius: 999px; background: rgba(7, 19, 25, .88); border: 1px solid #9fd8e0; font-family: var(--fell); font-style: italic; font-size: 1.05rem; white-space: nowrap; }
+
+/* ---------- the lantern room (Keeper, Room 1): a place, not a page ---------- */
+.tower .bench { background:
+    radial-gradient(80% 55% at 50% 45%, rgba(255, 181, 46, .15), transparent 70%),
+    linear-gradient(180deg, #17100a 0%, #1c140b 55%, #0d0905 100%); box-shadow: inset 0 10px 18px -8px rgba(0, 0, 0, .8); }
+.tower .s-window { height: 22vh; min-height: 140px; }
+.rainglass { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .55;
+  background:
+    radial-gradient(circle at 12% 30%, rgba(220, 235, 245, .5) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 34% 62%, rgba(220, 235, 245, .45) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 58% 22%, rgba(220, 235, 245, .5) 0 1.8px, transparent 3px),
+    radial-gradient(circle at 81% 70%, rgba(220, 235, 245, .45) 0 1.4px, transparent 2.5px),
+    repeating-linear-gradient(97deg, transparent 0 22px, rgba(200, 220, 235, .12) 22px 23px, transparent 23px 61px);
+  background-size: 120px 90px, 90px 110px, 150px 100px, 110px 80px, 100% 200%;
+  animation: rainglass 1.6s linear infinite; }
+@keyframes rainglass { to { background-position: 0 0, 0 0, 0 0, 0 0, 0 200%; } }
+.bench { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 12px 6px; perspective: 900px; -webkit-overflow-scrolling: touch; }
+.bench::before { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 40vh; pointer-events: none; z-index: -1;
+  background: repeating-linear-gradient(90deg, rgba(255, 220, 160, .03) 0 2px, transparent 2px 46px); }
+.stations { display: flex; align-items: center; gap: 10px; margin: 0 2px 6px; }
+.stations svg { width: 44px; height: 44px; flex: none; }
+.stations small { display: block; font-size: .85rem; color: var(--mist); }
+.stations b { font-family: var(--fell); font-weight: 400; font-size: 1.35rem; color: var(--glow); line-height: 1; }
+.station { transform-style: preserve-3d; }
+.tower .panel.brass { background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
+.tower .panel.brass::before, .tower .panel.brass::after { display: none; }
+.tower .ph { text-align: left; margin: 0 2px 8px; }
+.tower .ph b { display: none; }
+.tower .ph span { font-size: 1rem; color: #f3e6c8; }
+.tower .gauge { max-width: 250px; }
+.tower .wheel { width: 42px; height: 42px; }
+.tower .valve { padding: 6px 4px; background: rgba(0, 0, 0, .35); }
+.tower .vb button { padding: 7px 0; }
+.tower .inst-svg { height: 60px; }
+.tower .inst-svg.wide { height: 58px; }
+.tower .rail { padding-top: 22px; }
+.tower .pinsvg { height: 64px; width: 28px; }
+.tower .bplate { padding: 10px 12px; }
+.tower .bp-in b { font-size: 1.8rem; }
+.tower .prog { padding: 8px; margin-top: 8px; }
+.tower .lampbox { height: 50px; }
+.tower .siglamp { width: 40px; height: 40px; }
+.tower .slot { height: 42px; }
+.tower .lensdial { max-width: 290px; }
+.tower .btn { margin-top: 8px; padding: 13px 16px; }
+.tower .note { margin-top: 8px; padding: 7px 10px; }
+.benchdock { flex: 0 0 auto; padding: 6px 12px calc(10px + env(safe-area-inset-bottom)); background: #0d0905; }
+.benchdock .help { margin: 0 0 6px; padding: 9px; }
+.benchdock .radiosw { margin-top: 0; padding: 7px 10px; grid-template-columns: 30px 1fr auto; gap: 10px; }
+.benchdock .rsic { width: 30px; height: 30px; }
+.benchdock .rst b { font-size: 1.05rem; display: inline; margin-right: 6px; }
+.benchdock .rst small { font-size: .9rem; }
+.rough-links { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .rainglass { animation: none; } }
+
+@media (max-height: 720px) {
+  .tower .s-window { height: 17vh; min-height: 108px; }
+  .tower .s-window .comms { display: none; }
+  .stations svg { width: 34px; height: 34px; }
+  .stations small { display: none; }
+  .tower .gauge { max-width: 200px; }
+  .tower .valve b { font-size: 1rem; }
+  .tower .valve small { display: none; }
+  .tower .lensdial { max-width: 230px; }
+  .tower .lampbox { height: 38px; }
+  .tower .bplate { padding: 7px 10px; }
+  .tower .bp-in b { font-size: 1.5rem; }
+  .tower .slot { height: 38px; }
+  .tower .ph span { font-size: .92rem; }
+}
+.benchtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.benchtop .stations { margin: 0; min-width: 0; }
+.benchtop .help { width: auto; margin: 0; padding: 7px 12px; font-size: .95rem; flex: none; border-radius: 999px; }
+.benchtop .help small { display: none; }
+.benchtop .help.waiting { font-size: .85rem; max-width: 46%; text-align: left; }
+.benchdock .rst { min-width: 0; }
+.benchdock .rst small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-block; max-width: 100%; vertical-align: bottom; }

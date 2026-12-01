@@ -399,7 +399,7 @@ function Game({ room, me, onLeave }) {
   const scene = M.phase === 'done' ? { storm: 0.05, fog: 0, light: true, stars: true }
     : M.phase === 'failed' ? { storm: 0.85, fog: 0.2, light: true }
     : M.phase === 'brief' ? { storm: 0.65, light: false }
-    : M.room === 1 ? { storm: 0.85, light: false, lighthouse: false, beamRef: name === 'beam' ? beamDeg : null }
+    : M.room === 1 ? { storm: 0.85, light: false, lighthouse: false, beamRef: name === 'beam' ? beamDeg : null, horizon: 0.13 }
     : { storm: 0.35, fog: 1, light: true };
   const hud = playing ? <Hud M={M} left={left} names={names} live={live.linked} onMenu={() => setMenuOpen(true)} /> : null;
   const help = playing ? <HelpBar M={M} me={me} hands={S.hands} send={send} names={names} /> : null;
@@ -417,14 +417,15 @@ function Game({ room, me, onLeave }) {
   else if (M.phase === 'brief') body = <main className="game"><header className="top"><div className="wm">Keep the Light</div></header><Brief M={M} me={me} send={send} />{foot}</main>;
   else if (!playing) body = <main className="game"><header className="top"><div className="wm">Keep the Light</div></header><End M={M} S={S} me={me} send={send} openLog={() => setLogOpen(true)} />{foot}</main>;
   else if (M.room === 1 && isKeeper) body = (
-    <div className="play keeper">
-      <div className="scene s-window">{hud}<ShipStatus live={live} /></div>
-      <div className="console">
+    <div className="play keeper tower">
+      <div className="scene s-window">{hud}<ShipStatus live={live} /><div className="rainglass" aria-hidden="true" /></div>
+      <div className="bench">
+        <div className="benchtop"><Stations stage={M.stage} />{help}</div>
         {name === 'beam' && <BeamBridge beamDeg={beamDeg} />}
         <TowerStage name={name} inst={S.inst} M={M} act={act} hinted={hinted} beam={{ live, partnerName: names[captainOf(M)], myHold, partnerHold, setHold: setMyHold }} />
+      </div>
+      <div className="benchdock">
         <RadioSwitch open={M.channel} onOpen={() => { buzz(25); send('channel', { m: M.n }); }} captain={names[captainOf(M)]} />
-        {help}
-        {foot}
       </div>
     </div>
   );
@@ -446,16 +447,41 @@ function Game({ room, me, onLeave }) {
       <AnimatePresence>{menuOpen && playing && (
         <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.target === e.currentTarget && setMenuOpen(false)}>
           <motion.div className="sheet rough" role="dialog" aria-modal="true" aria-label="Rough night" initial={{ y: 60 }} animate={{ y: 0 }} exit={{ y: 60 }}>
-            <h3>Rough night?</h3>
-            <p className="tiny">Either of you can call a do-over. It shows on both phones.</p>
+            <h3>The night so far</h3>
+            <p className="tiny">Rough night? Either of you can call a do-over. It shows on both phones.</p>
             <button type="button" className="rough-opt" onClick={() => send('restart', { m: M.n, scope: 'stage', a: M.att[M.room], s: M.stage })}><b>Try this part again</b><span>New puzzle, full lanterns. Everything already done stays done.</span></button>
             <button type="button" className="rough-opt" onClick={() => send('restart', { m: M.n, scope: 'room', a: M.att[M.room], s: M.stage })}><b>Start {M.room === 1 ? 'the tower' : 'the fog'} over</b><span>Back to the first part of this room.</span></button>
             <button type="button" className="rough-opt quiet" onClick={() => { setMenuOpen(false); send('newmission', { m: M.n }); }}><b>Call off the night</b><span>Back to the briefing. It goes in the logbook as called off.</span></button>
+            <div className="rough-links">
+              <button type="button" className="logbtn" onClick={() => { setMenuOpen(false); setLogOpen(true); }}>Logbook</button>
+              <a className="link" href="../">All games</a>
+              <button type="button" className="link" onClick={onLeave}>Not you?</button>
+            </div>
             <Btn kind="ghost" onClick={() => setMenuOpen(false)}>Keep going</Btn>
           </motion.div>
         </motion.div>
       )}</AnimatePresence>
     </>
+  );
+}
+
+/* Where she stands in the lantern room: four stations around the lamp */
+const STATIONS = ['The lamp', 'The clockwork', 'The signal plate', 'The great lens'];
+function Stations({ stage }) {
+  const pos = [[0, -15], [15, 0], [0, 15], [-15, 0]];
+  return (
+    <div className="stations">
+      <svg viewBox="-24 -24 48 48" aria-hidden="true">
+        <circle r="15" fill="none" stroke="#6d5528" strokeWidth="1.5" strokeDasharray="2 3" />
+        <circle r="5" fill="#ffd27a" opacity={0.25 + stage * 0.2} />
+        <circle r="2.6" fill="#ffd27a" />
+        {pos.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === stage ? 4.2 : 2.8} fill={i < stage ? '#3fc27a' : i === stage ? '#ffb52e' : '#2b2314'} stroke="#b98c3e" strokeWidth="1.2" />)}
+        <motion.g animate={{ rotate: stage * 90 }} transition={{ type: 'spring', stiffness: 60, damping: 14 }} style={{ originX: '0px', originY: '0px' }}>
+          <path d="M0 -21 l3 4 h-6z" fill="#ffd98a" />
+        </motion.g>
+      </svg>
+      <div><small>Station {stage + 1} of 4</small><b>{STATIONS[stage]}</b></div>
+    </div>
   );
 }
 

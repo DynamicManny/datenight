@@ -19,7 +19,7 @@ export function RadioSwitch({ open, onOpen, captain }) {
       </svg>
       <div className="rst">
         <b>{open ? 'Radio on' : 'Radio off'}</b>
-        <small>{open ? captain + ' is on the line, manual open.' : 'The ship is out there somewhere.'}</small>
+        <small>{open ? captain + ' is on the line.' : 'The ship is out there somewhere.'}</small>
       </div>
       <button type="button" className="lever" onClick={onOpen} disabled={open} aria-label={open ? 'Radio is on' : 'Switch the radio on'}>
         <motion.span animate={{ x: open ? 26 : 0 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }} />
@@ -238,7 +238,7 @@ export function Signal({ inst, M, act, hinted }) {
 export function TowerStage({ name, inst, M, act, hinted, beam }) {
   const k = M.att[1] + ':' + M.stage;
   return (
-    <motion.div key={k} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+    <motion.div key={k} className="station" initial={{ opacity: 0, x: 70, rotateY: -18 }} animate={{ opacity: 1, x: 0, rotateY: 0 }} transition={{ type: 'spring', stiffness: 90, damping: 16 }}>
         {name === 'prime' && <Prime inst={inst} M={M} act={act} />}
         {name === 'clockwork' && <Clockwork inst={inst} M={M} act={act} hinted={hinted} />}
         {name === 'signal' && <Signal inst={inst} M={M} act={act} hinted={hinted} />}
