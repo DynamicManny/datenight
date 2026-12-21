@@ -43,6 +43,7 @@ video#cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events
 @keyframes slide { to { background-position: 200% 0; } }
 .big:active { transform: translateY(.08em); box-shadow: 0 .06em 0 var(--ink); }
 .grown { position: fixed; right: 2vw; bottom: 2vh; background: rgba(27, 14, 69, .78); color: #fff; padding: .55em 1.1em; border-radius: 999px; font-weight: 800; font-size: clamp(.95rem, 1.6vw, 1.15rem); border: 2px solid rgba(255, 255, 255, .5); }
+.grown.home { right: auto; bottom: auto; left: 2vw; top: 2vh; text-decoration: none; }
 .songline { margin-top: 2.2vh; font-weight: 800; font-size: clamp(1rem, 1.8vw, 1.3rem); color: var(--ink); background: rgba(255, 255, 255, .82); padding: .35em 1em; border-radius: 999px; }
 
 /* grown-up setup */
@@ -93,6 +94,7 @@ video#cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events
   <button class="big" id="play">Let&rsquo;s hop!</button>
   <div class="songline" id="songline">Music: Gracie&rsquo;s Corner, shuffled</div>
   <button class="grown" id="grownbtn">Grown-up setup</button>
+  <a class="grown home" href="../">All games</a>
 </section>
 
 <section id="setup" class="screen">
@@ -354,7 +356,7 @@ function makeChart(bpm, offset, durMs, diff, synced) {
 async function beginSong() {
   G.notes = []; G.hits = 0; G.rainbow = 0; G.total = 0; G.praise = null; parts.length = 0;
   G.approach = S.diff === 'tiny' ? 2100 : S.diff === 'little' ? 1750 : 1400;
-  if (S.src === 'builtin' || !window.SC) {
+  if (S.src === 'builtin' || !window.SC || G.forceBuiltin) {
     G.song = 'builtin'; G.bpm = Builtin.bpm; G.offset = 0; G.synced = true;
     Builtin.start();
     G.notes = makeChart(Builtin.bpm, 0, Builtin.duration(), S.diff, true);
@@ -367,7 +369,7 @@ async function beginSong() {
   SC.load(url);
   setMode('waitmusic');
   const ok = await waitFor(() => SC.ready, 8000);
-  if (!ok) { toast('SoundCloud is slow. Playing the built-in song instead.'); S.src = 'builtin'; return beginSong(); }
+  if (!ok) { toast('SoundCloud is slow. Playing the built-in song instead.'); G.forceBuiltin = true; const r = beginSong(); G.forceBuiltin = false; return r; }
   SC.onPlay = (s) => {
     const tempo = s && TEMPOS[s.id];
     G.synced = !!tempo; G.bpm = tempo ? tempo.bpm : 96; G.offset = tempo ? tempo.offset : 0;
@@ -429,11 +431,11 @@ async function goPlay() {
   audio(); keepAwake(); goFull();
   setMode('ready'); G.readyJumps = 0; G.readySince = performance.now();
   const camOk = await startCamera(); if (!camOk) { setMode('title'); return; }
-  await startPose();
+  if (!(await startPose()) && !window.__fakePoses) stopAll();
 }
 function startCountdown() { if (G.mode !== 'ready') return; G.readyJumps = undefined; setMode('countin'); G.countAt = performance.now(); setTimeout(() => { if (G.mode === 'countin') beginSong(); }, 3000); }
 function finish() { if (G.song === 'builtin') Builtin.stop(); else SC.stop(); G.total = G.notes.length; setMode('end'); G.endT = performance.now(); for (let k = 0; k < 10; k++) setTimeout(() => burst(W * Math.random(), H * (0.1 + Math.random() * 0.4), COLORS[k % 7], 60), k * 220); }
-function stopAll() { if (G.song === 'builtin') Builtin.stop(); else SC.stop(); G.song = null; $('musicnag').style.display = 'none'; $('scbox').classList.add('hide'); setMode('title'); }
+function stopAll() { if (G.song === 'builtin') Builtin.stop(); else SC.stop(); G.song = null; if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; } P.forEach((pl) => { pl.lm = null; pl.base = null; pl.lastY = null; }); $('musicnag').style.display = 'none'; $('scbox').classList.add('hide'); setMode('title'); }
 
 /* casting delay check: six stars, one a second and a half */
 function startCalib() {
@@ -559,7 +561,7 @@ function drawPlayer(pl, idx) {
   // feet sparkles when she jumps
   if (pl.jumpFlash > 0.05) { ctx.globalAlpha = pl.jumpFlash; star(ox, PADY() + 10, gap * 0.25 * (1.5 - pl.jumpFlash)); ctx.fillStyle = '#fff'; ctx.fill(); ctx.globalAlpha = 1; pl.jumpFlash *= 0.9; }
   ctx.font = `800 ${Math.round(H * 0.035)}px 'Baloo 2', sans-serif`; ctx.textAlign = 'center';
-  if (S.players === 2) { ctx.fillStyle = '#fff'; ctx.fillText(idx === 0 ? S.name : 'Big Flower', hx, hy - hr * 1.8); }
+  if (S.players === 2) { const o = P[1 - idx], kid = !o.lm || pl.torso <= o.torso; ctx.fillStyle = '#fff'; ctx.fillText(kid ? S.name : 'Big Flower', hx, hy - hr * 1.8); }
   ctx.restore();
 }
 
@@ -730,7 +732,7 @@ $('linkinp').addEventListener('change', (e) => { S.link = e.target.value.trim();
 $('grownbtn').onclick = () => { updateSetup(); setMode('setup'); };
 $('donebtn').onclick = () => { updateSetup(); setMode('title'); };
 $('teachbtn').onclick = startTeach;
-$('calibbtn').onclick = async () => { audio(); setMode('ready'); G.readyJumps = undefined; if (await startCamera() && await startPose()) setTimeout(startCalib, 600); };
+$('calibbtn').onclick = async () => { audio(); setMode('calib'); G.calib = { t0: Infinity, stars: 0, gap: 1500, jumps: [] }; if (await startCamera() && await startPose()) setTimeout(startCalib, 600); else setMode('setup'); };
 $('play').onclick = goPlay;
 $('againbtn').onclick = () => { setMode('ready'); G.readyJumps = 0; G.readySince = performance.now(); };
 $('homebtn').onclick = stopAll;
