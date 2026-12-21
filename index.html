@@ -40,6 +40,15 @@ body{margin:0;min-height:100vh;background:var(--ink) radial-gradient(900px 520px
 @keyframes lhsweep{from{transform:rotate(-14deg)}to{transform:rotate(12deg)}}
 .g.lh .go{color:#ffd27a;z-index:2;right:auto;left:18px}
 @media (prefers-reduced-motion:reduce){.g.lh .beam{animation:none}}
+.g.rh{background:linear-gradient(180deg,#7b3fe4 0%,#e55fc6 60%,#ffc08a 100%);color:#fff;border:2px solid #ffd23f;overflow:hidden;position:relative;min-height:190px}
+.g.rh small{color:#fff6c9;position:relative;z-index:2}
+.g.rh h2{font-family:inherit;font-weight:900;font-size:2.3rem;line-height:.95;position:relative;z-index:2;text-shadow:0 4px 0 #2a0f5c}
+.g.rh p{color:#fff;position:relative;z-index:2;max-width:60%;text-shadow:0 1px 2px rgba(42,15,92,.6)}
+.g.rh .bow{position:absolute;right:-30px;bottom:-60px;width:220px;height:220px;z-index:1;animation:rhbob 2.4s ease-in-out infinite}
+.g.rh .go{color:#fff6c9;z-index:2;right:auto;left:18px}
+@keyframes rhbob{50%{transform:translateY(-10px)}}
+@media (prefers-reduced-motion:reduce){.g.rh .bow{animation:none}}
+
 .g.fn{background:linear-gradient(165deg,#24121a,#141831 60%,#0f1a2e);color:#f6efe0;border-image:linear-gradient(90deg,#ff7a6b,#ffc857,#62c8ff) 8}
 .g.fn small{color:#ffc857}.g.fn p{color:#b9bedb}.g.fn h2{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.03em;text-transform:uppercase;font-size:2rem}
 .mini .gv{font-family:Anton,Impact,sans-serif;font-size:1rem;letter-spacing:.06em}.mini .gv i{font-style:normal;color:#ff7a6b}.mini .gv u{text-decoration:none;color:#62c8ff}
@@ -117,6 +126,7 @@ body{margin:0;min-height:100vh;background:var(--ink) radial-gradient(900px 520px
     <a class="g fn" href="fight/"><small>Game three</small><h2>Fight Night</h2><p>Hot takes, one side each. Same corner or a fight?</p>
       <div class="mini"><span class="gv"><i>KHADI</i> vs <u>MANNY</u></span></div><span class="go">step in</span></a>
     <a class="g lh" href="lighthouse/"><div class="beam" aria-hidden="true"></div><svg class="tower" viewBox="0 0 64 150" aria-hidden="true"><ellipse cx="32" cy="150" rx="32" ry="10" fill="#081222"/><path d="M22 146l4-100h12l4 100z" fill="#f2e8d2"/><path d="M23.2 116h17.6l.4 12H22.8zM24.4 86h15.2l.4 12H24z" fill="#d9483a"/><rect x="24" y="38" width="16" height="8" fill="#0d1a2f"/><rect x="26" y="28" width="12" height="10" rx="1" fill="#ffd27a"/><path d="M24 28l8-8 8 8z" fill="#0d1a2f"/><circle cx="32" cy="33" r="14" fill="#ffd27a" opacity=".25"/></svg><small>Game four</small><h2>Keep <em>the</em> Light</h2><p>A keeper in a dark tower. A captain in the fog. Neither gets home alone.</p><span class="go">light it</span></a>
+    <a class="g rh" href="rainbow-hop/"><svg class="bow" viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="100" fill="none" stroke="#ff5a6e" stroke-width="12"/><circle cx="110" cy="110" r="88" fill="none" stroke="#ff9d3d" stroke-width="12"/><circle cx="110" cy="110" r="76" fill="none" stroke="#ffd23f" stroke-width="12"/><circle cx="110" cy="110" r="64" fill="none" stroke="#3fcf8e" stroke-width="12"/><circle cx="110" cy="110" r="52" fill="none" stroke="#4aa8ff" stroke-width="12"/><circle cx="110" cy="110" r="40" fill="none" stroke="#8a6bff" stroke-width="12"/><path d="M110 52l9 19 21 3-15 15 4 21-19-10-19 10 4-21-15-15 21-3z" fill="#fff" stroke="#2a0f5c" stroke-width="3" stroke-linejoin="round"/></svg><small>On the TV, for the little one</small><h2>Rainbow Hop</h2><p>Jump on the stars to the music. The phone camera does the watching.</p><span class="go">hop in</span></a>
   </div>
 </div>
 </body>
