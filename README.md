@@ -10,7 +10,7 @@ Small games for two people who live far apart. Static pages on GitHub Pages, wit
 | `wavelength/` | Same Wavelength |
 | `fight/` | Fight Night |
 | `lighthouse/` | Keep the Light (built from `lighthouse-src/`) |
-| `rainbow-hop/` | Rainbow Hop: a jump-along rhythm game for the TV. One phone, its camera tracks the player, cast the screen. Needs no Supabase. |
+| `rainbow-hop/` | Rainbow Hop: a jump-along rhythm game for the TV. One phone, its camera tracks the player, cast the screen. Four worlds with their own songs, an avatar that copies her moves, stickers and outfits to unlock, and a voice that guides her when she plays on her own. Progress lives on the phone; no Supabase. |
 
 ## Setup
 
