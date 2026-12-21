@@ -25,20 +25,24 @@ html, body { margin: 0; height: 100%; background: var(--ink2); color: var(--crea
 button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 4px solid var(--y); outline-offset: 3px; }
 #stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
-video#cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; left: 0; top: 0; }
+#mirror { position: fixed; z-index: 4; right: 2vw; top: 11vh; width: min(16vw, 240px); aspect-ratio: 4 / 3; padding: 5px; border-radius: 20px; pointer-events: none;
+  background: linear-gradient(135deg, #ff5d73, #ff9b3d, #ffd23f, #42c98c, #4aa8ff, #6c63ff, #c15cff); opacity: 0; transition: opacity .3s; }
+#mirror.on { opacity: 1; }
+#mirror:not(.on) { width: 4px; padding: 0; }
+video#cam { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 15px; transform: scaleX(-1); background: #1b0e45; }
 .screen { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 3vh 4vw; z-index: 5; }
 .screen.on { display: flex; }
 
 /* title: words on the left, her character dancing on the right */
 #title { flex-direction: column; align-items: flex-start; justify-content: center; padding-left: 6vw; pointer-events: none; }
 #title > * { pointer-events: auto; }
-.logo { font-family: var(--round); font-weight: 800; font-size: clamp(3rem, 8.6vw, 8rem); line-height: .82; margin: 0; color: #fff;
+.logo { font-family: var(--round); font-weight: 800; font-size: clamp(2.4rem, min(8.6vw, 17vh), 8rem); line-height: .82; margin: 0; color: #fff;
   text-shadow: 0 .06em 0 var(--ink), 0 .12em 0 rgba(42, 22, 96, .35); }
 .logo span { display: inline-block; animation: bob 2.4s ease-in-out infinite; }
 .logo span:nth-child(odd) { animation-delay: -.6s; }
 @keyframes bob { 50% { transform: translateY(-.08em) rotate(-2deg); } }
-.who { font-family: var(--round); font-weight: 800; font-size: clamp(1.3rem, 3vw, 2.4rem); margin: 2vh 0 3vh; color: var(--ink); background: var(--y); padding: .1em .9em; border-radius: 999px; box-shadow: 0 .18em 0 var(--ink); }
-.big { font-family: var(--round); font-weight: 800; font-size: clamp(1.8rem, 4.6vw, 3.4rem); padding: .25em 1.4em .2em; border-radius: 999px; color: #fff;
+.who { font-family: var(--round); font-weight: 800; font-size: clamp(1.1rem, min(3vw, 6vh), 2.4rem); margin: 4.5vh 0 3vh; color: var(--ink); background: var(--y); padding: .1em .9em; border-radius: 999px; box-shadow: 0 .18em 0 var(--ink); }
+.big { font-family: var(--round); font-weight: 800; font-size: clamp(1.5rem, min(4.6vw, 9vh), 3.4rem); padding: .25em 1.4em .2em; border-radius: 999px; color: #fff;
   background: linear-gradient(90deg, var(--r), var(--o), var(--y), var(--g), var(--b), var(--v), var(--r)); background-size: 300% 100%; animation: slide 6s linear infinite;
   box-shadow: 0 .14em 0 var(--ink), 0 .4em 1.2em rgba(0, 0, 0, .25); text-shadow: 0 .06em 0 rgba(42, 22, 96, .7); }
 @keyframes slide { to { background-position: 300% 0; } }
@@ -99,7 +103,7 @@ video#cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events
 </head>
 <body>
 <canvas id="stage" aria-label="Rainbow Hop game"></canvas>
-<video id="cam" playsinline muted></video>
+<div id="mirror"><video id="cam" playsinline muted></video></div>
 
 <section id="title" class="screen on">
   <h1 class="logo" aria-label="Rainbow Hop"><span>R</span><span>a</span><span>i</span><span>n</span><span>b</span><span>o</span><span>w</span><br><span>H</span><span>o</span><span>p</span></h1>
@@ -172,6 +176,7 @@ video#cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events
         </div>
         <div class="camprev"><video id="prev" playsinline muted></video><span id="camlabel">Tap Show the camera to check the view</span></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="act" id="camtest">Show the camera</button><button class="act alt" id="camnext">Next lens</button></div>
+        <p class="note" id="trackline"></p>
         <p class="note">Too zoomed in? Try the front camera, or tap Next lens until her whole body fits from 2 metres. Some phones have a wide lens on the back.</p>
       </div>
       <div class="card">
@@ -219,8 +224,8 @@ video#cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events
 /* ============================== settings and progress ============================== */
 const GRACIE = 'https://soundcloud.com/user-923857480';
 const VERSION = '1.5.0';
-const MP = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}`;
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const MP = window.__MP || `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}`;
+const MODEL = window.__MODEL || 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const saved = load('rh-settings', {});
@@ -240,20 +245,20 @@ const PRAISE = ['Yay!', 'Wow!', 'Super jump!', 'You did it!', 'So high!', 'Amazi
 const WORLDS = [
   { id: 'candy', name: 'Candy Sky', song: 'bounce', need: 0, icon: '🌈', note: 'star', noteWord: 'stars', hands: '#ffb627',
     lanes: ['#ff8fa3', '#ffe17a', '#8fd0ff'], pads: ['#ff5d73', '#ffd23f', '#4aa8ff'], bubble: ['#7b3fe4', '#ff8fd0'], stickers: ['🦄', '🍭', '🌈', '🧁'] },
-  { id: 'sea', name: 'Bubble Sea', song: 'splash', need: 25, icon: '🐠', note: 'fish', noteWord: 'fishies', hands: '#ff7ab8',
+  { id: 'sea', name: 'Bubble Sea', song: 'splash', need: 30, icon: '🐠', note: 'fish', noteWord: 'fishies', hands: '#ff7ab8',
     lanes: ['#8ff3ff', '#ffe9a8', '#ffc4e1'], pads: ['#ff7aa8', '#ffd23f', '#2fd6b0'], bubble: ['#0b6fa3', '#5fe0d0'], stickers: ['🐙', '🐳', '🦀', '🐢'] },
-  { id: 'space', name: 'Moon Party', song: 'moon', need: 70, icon: '🚀', note: 'planet', noteWord: 'planets', hands: '#dfe6ff',
+  { id: 'space', name: 'Moon Party', song: 'moon', need: 90, icon: '🚀', note: 'planet', noteWord: 'planets', hands: '#dfe6ff',
     lanes: ['#8f7dff', '#ff8ff3', '#7fd8ff'], pads: ['#ff5df0', '#7df9ff', '#ffd23f'], bubble: ['#120d3d', '#6a3fb5'], stickers: ['🚀', '🌙', '🪐', '👽'] },
-  { id: 'garden', name: 'Flower Garden', song: 'garden', need: 120, icon: '🌻', note: 'bug', noteWord: 'ladybugs', hands: '#ffd23f',
+  { id: 'garden', name: 'Flower Garden', song: 'garden', need: 160, icon: '🌻', note: 'bug', noteWord: 'ladybugs', hands: '#ffd23f',
     lanes: ['#ffe08a', '#ffb3d1', '#b5e6ff'], pads: ['#ff5d73', '#ffb627', '#c15cff'], bubble: ['#3aa7f0', '#7fd26a'], stickers: ['🦋', '🌻', '🐞', '🐝'] }
 ];
 const ITEMS = [
   { id: 'flowers', slot: 'head', need: 10, name: 'a flower crown' },
-  { id: 'wings', slot: 'back', need: 40, name: 'butterfly wings' },
-  { id: 'shoes', slot: 'shoes', need: 60, name: 'sparkle shoes' },
-  { id: 'cape', slot: 'back', need: 95, name: 'a star cape' },
-  { id: 'unicorn', slot: 'head', need: 150, name: 'a unicorn headband' },
-  { id: 'crown', slot: 'head', need: 210, name: 'a royal crown' }
+  { id: 'wings', slot: 'back', need: 50, name: 'butterfly wings' },
+  { id: 'shoes', slot: 'shoes', need: 75, name: 'sparkle shoes' },
+  { id: 'cape', slot: 'back', need: 125, name: 'a star cape' },
+  { id: 'unicorn', slot: 'head', need: 200, name: 'a unicorn headband' },
+  { id: 'crown', slot: 'head', need: 280, name: 'a royal crown' }
 ];
 const worldById = (id) => WORLDS.find((w) => w.id === id) || WORLDS[0];
 function wearing(stars = Prog.stars) {
@@ -271,7 +276,8 @@ const Voice = {
   say(text, force = false) {
     if (!this.ok || !S.voice) return;
     if (!force && (speechSynthesis.speaking || performance.now() < this.nextFree)) return;
-    if (force) speechSynthesis.cancel();
+    if (force || speechSynthesis.pending) speechSynthesis.cancel();
+    if (speechSynthesis.paused) speechSynthesis.resume();
     const u = new SpeechSynthesisUtterance(text); if (!this.v) this.pick(); if (this.v) u.voice = this.v;
     u.pitch = 1.3; u.rate = 1.02; u.volume = 1; speechSynthesis.speak(u);
     this.nextFree = performance.now() + 400 + text.length * 55;
@@ -335,11 +341,11 @@ const Music = {
   start(id) {
     const a = audio(); this.stop(); const s = SONGS[id]; this.song = s;
     this.out = a.createGain(); this.out.gain.value = 0.9; this.out.connect(a.destination);
-    this.t0 = a.currentTime + 0.3; this.next = 0; this.timer = setInterval(() => this.pump(), 40); this.pump();
+    this.t0 = a.currentTime + 0.3; this.next = 0; this.lp = -1e9; this.timer = setInterval(() => this.pump(), 40); this.pump();
   },
   pump() {
     const a = audio(), s = this.song; if (!s || !this.out) return; const half = 30 / s.bpm;
-    while (this.next < s.beats * 2 && this.t0 + this.next * half < a.currentTime + 0.25) { this.step(this.next, this.t0 + this.next * half); this.next++; }
+    while (this.next < s.beats * 2 && this.t0 + this.next * half < a.currentTime + 0.25) { const t = this.t0 + this.next * half; if (t > a.currentTime - 0.03) this.step(this.next, t); this.next++; }
   },
   step(i, t) {
     const s = this.song, b = 60 / s.bpm, beat = i >> 1, off = i & 1, ch = s.prog[Math.floor(beat / 4) % 4], g = this.out, soft = s.drums === 'soft';
@@ -358,7 +364,12 @@ const Music = {
     if (s.sfx === 'bloop' && beat % 8 === 6 && off) bloop(t, g);
     if (s.sfx === 'chirp' && beat % 16 === 13 && !off) chirp(t, g);
   },
-  pos() { return AC && this.song ? (AC.currentTime - this.t0) * 1000 : 0; },
+  pos() {
+    if (!AC || !this.song) return 0;
+    let ct = AC.currentTime;
+    if (AC.getOutputTimestamp) { const o = AC.getOutputTimestamp(); if (o.contextTime > 0 && o.performanceTime > 0) ct = o.contextTime + (performance.now() - o.performanceTime) / 1000; }
+    const p = (ct - this.t0) * 1000; if (p < this.lp && this.lp - p < 60) return this.lp; this.lp = p; return p;
+  },
   duration() { return this.song ? this.song.beats * 60000 / this.song.bpm : 0; },
   chord(ms) { const s = this.song; if (!s) return null; const beat = Math.max(0, Math.floor(ms / (60000 / s.bpm))); return s.prog[Math.floor(beat / 4) % 4].map((m) => s.root + m); },
   stop() { clearInterval(this.timer); if (this.out && AC) { const o = this.out; o.gain.setTargetAtTime(0, AC.currentTime, 0.05); setTimeout(() => o.disconnect(), 500); } this.out = null; this.song = null; }
@@ -401,10 +412,15 @@ const SC = {
 };
 
 /* ============================== pose tracking ============================== */
+// Tracking runs in a background worker so drawing never waits on it. Each camera frame is
+// stamped with the moment it was captured, so jump timing does not include tracking time.
+// If the worker cannot start, tracking runs on the page instead, and a GPU that keeps
+// failing is swapped for the CPU.
 const video = $('cam');
 let landmarker = null, camStream = null, camTrack = null, poseReady = false, lastVT = -1, lastDetect = 0;
+const TR = { worker: null, busy: false, mode: 'none', fails: 0, sentAt: 0, ms: 0, cpu: false, restarting: false };
 const P = [mkPlayer(0), mkPlayer(1)];
-function mkPlayer(i) { return { slm: null, sd: null, smT: 0, slift: 0, id: i, seen: 0, lm: null, x: 0.5, base: null, torso: 0.2, lift: 0, lastY: null, jumps: [], handsUp: false, handsAt: 0, lane: 1, jumpFlash: 0, span: null, tilt: 0, joy: 0, glow: 0, xf: null, pw: [null, null], blinkAt: 0 }; }
+function mkPlayer(i) { return { slm: null, sd: null, smT: 0, slift: 0, id: i, seen: 0, lm: null, x: 0.5, base: null, torso: 0.2, lift: 0, lastY: null, lastSh: null, jumps: [], handsUp: false, handsAt: 0, lane: 1, jumpFlash: 0, span: null, tilt: 0, joy: 0, glow: 0, xf: null, pw: [null, null], blinkAt: 0 }; }
 
 async function startCamera() {
   if (camStream) return true;
@@ -415,39 +431,110 @@ async function startCamera() {
     try { camStream = await navigator.mediaDevices.getUserMedia({ video: S.camId ? { ...base, deviceId: { exact: S.camId } } : byFace, audio: false }); }
     catch (e) { if (!S.camId) throw e; S.camId = ''; saveS(); camStream = await navigator.mediaDevices.getUserMedia({ video: byFace, audio: false }); }
     camTrack = camStream.getVideoTracks()[0];
+    camTrack.addEventListener('ended', () => { if (camStream && !['title', 'setup', 'tap'].includes(G.mode)) { camStream = null; startCamera(); } });
     try { const c = camTrack.getCapabilities ? camTrack.getCapabilities() : {}; if (c.zoom) await camTrack.applyConstraints({ advanced: [{ zoom: c.zoom.min }] }); } catch { /* no zoom control */ }
     video.srcObject = camStream; await video.play(); return true;
   } catch (e) { toast('The camera would not start. Allow the camera and try again.', 4500); return false; }
 }
 function stopCamera() { if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; camTrack = null; const pv = $('prev'); if (pv) pv.srcObject = null; P.forEach((pl) => { pl.lm = null; pl.slm = null; pl.base = null; pl.lastY = null; pl.span = null; }); }
+const WORKER_SRC = `
+let lm = null, ts = 0;
+self.onmessage = async (e) => {
+  const m = e.data;
+  if (m.type === 'init') {
+    try {
+      const { FilesetResolver, PoseLandmarker } = await import(m.mp + '/vision_bundle.mjs');
+      const files = await FilesetResolver.forVisionTasks(m.mp + '/wasm', true);
+      const opts = (delegate) => ({ baseOptions: { modelAssetPath: m.model, delegate }, runningMode: 'VIDEO', numPoses: m.numPoses, minPoseDetectionConfidence: 0.45, minPosePresenceConfidence: 0.45, minTrackingConfidence: 0.45 });
+      let gpu = !m.cpu;
+      if (gpu) { try { lm = await PoseLandmarker.createFromOptions(files, opts('GPU')); } catch (x) { gpu = false; } }
+      if (!gpu) lm = await PoseLandmarker.createFromOptions(files, opts('CPU'));
+      self.postMessage({ type: 'ready', gpu });
+    } catch (x) { self.postMessage({ type: 'fail', msg: String((x && x.message) || x) }); }
+  } else if (m.type === 'opts') { if (lm) lm.setOptions({ numPoses: m.numPoses }); }
+  else if (m.type === 'frame') {
+    const t0 = performance.now(); let poses = null, err = null;
+    try { ts = Math.max(ts + 1, Math.round(m.t)); poses = lm.detectForVideo(m.bmp, ts).landmarks; } catch (x) { err = String((x && x.message) || x); }
+    m.bmp.close();
+    self.postMessage({ type: 'pose', t: m.t, poses, err, ms: performance.now() - t0 });
+  }
+};`;
+function startWorker() {
+  return new Promise((res) => {
+    let w, done = false; const end = (ok) => { if (done) return; done = true; clearTimeout(to); if (!ok) w && w.terminate(); res(ok); };
+    try { w = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' })), { type: 'module' }); } catch { return res(false); }
+    const to = setTimeout(() => end(false), 30000);
+    w.onmessage = (e) => { const m = e.data; if (m.type === 'ready') { TR.worker = w; TR.mode = m.gpu ? 'worker-gpu' : 'worker-cpu'; TR.busy = false; TR.fails = 0; w.onmessage = onWorkerMsg; end(true); } else if (m.type === 'fail') end(false); };
+    w.onerror = () => end(false);
+    w.postMessage({ type: 'init', mp: MP, model: MODEL, numPoses: NP(), cpu: TR.cpu });
+  });
+}
+function onWorkerMsg(e) {
+  const m = e.data; if (m.type !== 'pose') return;
+  TR.busy = false; TR.ms = TR.ms ? TR.ms * 0.9 + m.ms * 0.1 : m.ms;
+  if (m.err || !m.poses) { if (++TR.fails > 20) restartTracking(); return; }
+  TR.fails = 0; TR.n = (TR.n || 0) + 1;
+  if (TR.n === 40 && !TR.tuned) tune();
+  if (camStream) handlePoses(m.poses, m.t);
+}
+async function tune() {
+  if (TR.mode === 'worker-gpu' && TR.ms > 45) { TR.gpuMs = TR.ms; TR.cpu = true; TR.ms = 0; TR.n = 0; await swapWorker(); }
+  else if (TR.mode === 'worker-cpu' && TR.gpuMs && TR.ms > TR.gpuMs) { TR.tuned = true; TR.cpu = false; TR.ms = 0; TR.n = 0; await swapWorker(); }
+  else TR.tuned = true;
+}
+async function swapWorker() { const old = TR.worker; TR.worker = null; if (old) old.terminate(); TR.busy = false; if (!(await startWorker())) { poseReady = false; TR.noWorker = true; await startPose(); } }
+async function restartTracking() {
+  if (TR.restarting) return; TR.restarting = true; TR.cpu = true;
+  if (TR.worker) { TR.worker.terminate(); TR.worker = null; }
+  if (landmarker) { try { landmarker.close(); } catch { /* gone */ } landmarker = null; }
+  poseReady = false; await startPose(); TR.restarting = false;
+}
 async function startPose() {
-  if (landmarker) { landmarker.setOptions({ numPoses: NP() }); return true; }
+  if (poseReady) { if (TR.worker) TR.worker.postMessage({ type: 'opts', numPoses: NP() }); else if (landmarker) landmarker.setOptions({ numPoses: NP() }); return true; }
+  if (!window.__noWorker && !TR.noWorker && typeof Worker !== 'undefined' && 'createImageBitmap' in window && (await startWorker())) { poseReady = true; return true; }
+  TR.noWorker = true; TR.n = 0; TR.ms = 0;
   try {
     const { FilesetResolver, PoseLandmarker } = await import(MP + '/vision_bundle.mjs');
     const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
     const opts = (delegate) => ({ baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: NP(), minPoseDetectionConfidence: 0.45, minPosePresenceConfidence: 0.45, minTrackingConfidence: 0.45 });
-    try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
-    catch { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); }
-    poseReady = true; return true;
+    landmarker = null;
+    if (!TR.cpu) { try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); TR.mode = 'page-gpu'; } catch { /* use the CPU */ } }
+    if (!landmarker) { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); TR.mode = 'page-cpu'; }
+    TR.fails = 0; poseReady = true; return true;
   } catch (e) { toast('Body tracking could not load. Check the internet and try again.', 5000); return false; }
 }
 function trackFrame(now) {
-  let poses = null;
-  if (window.__fakePoses) poses = window.__fakePoses();
-  else if (landmarker && video.readyState >= 2 && video.currentTime !== lastVT && now - lastDetect >= Q.detectMs) {
+  if (window.__fakePoses) { handlePoses(window.__fakePoses(), now); return; }
+  if (!camStream || video.readyState < 2 || video.currentTime === lastVT || now - lastDetect < Q.detectMs) return;
+  if (TR.worker) {
+    if (TR.busy && now - TR.sentAt < 1500) return;
+    lastVT = video.currentTime; lastDetect = now; TR.busy = true; TR.sentAt = now;
+    createImageBitmap(video).then((bmp) => { if (TR.worker) TR.worker.postMessage({ type: 'frame', bmp, t: now }, [bmp]); else { bmp.close(); TR.busy = false; } }).catch(() => { TR.busy = false; });
+  } else if (landmarker) {
     lastVT = video.currentTime; lastDetect = now;
-    try { poses = landmarker.detectForVideo(video, now).landmarks; } catch { poses = null; }
+    let poses = null; const t0 = performance.now();
+    try { poses = landmarker.detectForVideo(video, now).landmarks; TR.fails = 0; } catch { if (++TR.fails > 20) restartTracking(); }
+    TR.ms = TR.ms ? TR.ms * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0;
+    TR.n = (TR.n || 0) + 1; if (TR.n === 40 && TR.mode === 'page-gpu' && TR.ms > 45) { TR.noWorker = true; restartTracking(); }
+    if (poses) handlePoses(poses, now);
   }
-  if (!poses) return;
+}
+function handlePoses(poses, now, recv = performance.now()) {
   const list = poses.map((lm) => lm.map((p) => ({ x: 1 - p.x, y: p.y, v: p.visibility == null ? 1 : p.visibility })))
     .filter((lm) => lm[11].v > 0.4 && lm[12].v > 0.4 && lm[23].v > 0.3 && lm[24].v > 0.3)
     .sort((a, b) => (a[23].x + a[24].x) - (b[23].x + b[24].x));
-  [0, 1].forEach((i) => { if (i < list.length) updatePlayer(P[i], list[i], now); });
+  const hip = (lm) => (lm[23].x + lm[24].x) / 2;
+  // keep each person on their own character, even when they swap sides or one steps out
+  if (NP() === 2 && P[0].lm && P[1].lm && now - P[0].seen < 800 && now - P[1].seen < 800) {
+    if (list.length === 2 && Math.abs(hip(list[0]) - P[1].x) + Math.abs(hip(list[1]) - P[0].x) < Math.abs(hip(list[0]) - P[0].x) + Math.abs(hip(list[1]) - P[1].x)) list.reverse();
+    if (list.length === 1) { const i = Math.abs(hip(list[0]) - P[0].x) <= Math.abs(hip(list[0]) - P[1].x) ? 0 : 1; updatePlayer(P[i], list[0], now, recv); return; }
+  }
+  for (let i = 0; i < Math.min(list.length, NP()); i++) updatePlayer(P[i], list[i], now, recv);
 }
 // One Euro style smoothing: steady when she stands still, quick when she moves.
 // Jump detection still reads the raw points so nothing gets later.
 function smoothPose(pl, lm, now) {
-  if (!pl.slm || now - pl.seen > 600) { pl.slm = lm.map((p) => ({ x: p.x, y: p.y, v: p.v })); pl.sd = lm.map(() => ({ x: 0, y: 0 })); pl.smT = now; return; }
+  if (!pl.slm || now - pl.smT > 600) { pl.slm = lm.map((p) => ({ x: p.x, y: p.y, v: p.v })); pl.sd = lm.map(() => ({ x: 0, y: 0 })); pl.smT = now; return; }
   const dt = clamp((now - pl.smT) / 1000, 0.008, 0.2); pl.smT = now;
   const a = (fc) => 1 / (1 + 1 / (TAU * fc * dt)), ad = a(1.2);
   for (let i = 0; i < lm.length; i++) {
@@ -457,26 +544,32 @@ function smoothPose(pl, lm, now) {
     sm.x += k * (p.x - sm.x); sm.y += k * (p.y - sm.y); sm.v += 0.25 * (p.v - sm.v);
   }
 }
-function updatePlayer(pl, lm, now) {
+function updatePlayer(pl, lm, now, recv = now) {
   smoothPose(pl, lm, now);
   const sh = (lm[11].y + lm[12].y) / 2, hpx = (lm[23].x + lm[24].x) / 2, y = (lm[23].y + lm[24].y) / 2;
   const torso = Math.max(0.05, y - sh);
-  pl.lm = lm; pl.seen = now; pl.torso += (torso - pl.torso) * 0.2; pl.x += (hpx - pl.x) * 0.5;
+  pl.lm = lm; pl.seen = recv; pl.torso += (torso - pl.torso) * 0.2; pl.x += (hpx - pl.x) * 0.5;
   if (pl.base === null) pl.base = y;
   const vy = pl.lastY === null ? 0 : (y - pl.lastY); pl.lastY = y;
+  const svy = pl.lastSh === null ? 0 : (sh - pl.lastSh); pl.lastSh = sh;
   const rise = pl.base - y;
   pl.lift = Math.max(0, rise / pl.torso);
   if (rise < pl.torso * 0.06 && rise > -pl.torso * 0.25) pl.base += (y - pl.base) * 0.08;
   else if (rise < -pl.torso * 0.25) pl.base += (y - pl.base) * 0.02;
   const last = pl.jumps.length ? pl.jumps[pl.jumps.length - 1] : -1e9;
-  if (rise > pl.torso * 0.13 && vy < 0 && now - last > 380) { pl.jumps.push(now); pl.jumpFlash = 1; if (pl.jumps.length > 20) pl.jumps.shift(); onJump(pl, now); }
+  if (rise > pl.torso * 0.13 && vy < 0 && svy < 0 && now - last > 380) { pl.jumps.push(now); pl.jumpFlash = 1; if (pl.jumps.length > 20) pl.jumps.shift(); onJump(pl, now); }
   const up = lm[15].y < lm[11].y && lm[16].y < lm[12].y && lm[15].v > 0.3 && lm[16].v > 0.3;
   if (up) pl.handsAt = now;
   pl.handsUp = up;
-  pl.lane = pl.x < 0.38 ? 0 : pl.x > 0.62 ? 2 : 1;
+  const lx = pl.x; if (pl.lane === 1) pl.lane = lx < 0.36 ? 0 : lx > 0.64 ? 2 : 1; else if (pl.lane === 0) { if (lx > 0.41) pl.lane = lx > 0.64 ? 2 : 1; } else if (lx < 0.59) pl.lane = lx < 0.36 ? 0 : 1;
 }
 const live = (pl, now) => pl.lm && (now - pl.seen < 600 || window.__fakePoses);
-function isKid(pl) { if (pl.id > 1) return true; if (NP() === 1) return pl.id === 0; const o = P[1 - pl.id]; return !o.lm || pl.torso <= o.torso; }
+function isKid(pl) {
+  if (pl.id > 1) return true; if (NP() === 1) return pl.id === 0;
+  const a = P[0], b = P[1];
+  if (!b.lm) G.kidId = 0; else if (!a.lm) G.kidId = 1; else if (a.torso * 1.12 < b.torso) G.kidId = 0; else if (b.torso * 1.12 < a.torso) G.kidId = 1;
+  return pl.id === (G.kidId || 0);
+}
 const kidPlayer = () => (NP() === 1 ? P[0] : (isKid(P[0]) ? P[0] : P[1]));
 
 /* ============================== screen layout ============================== */
@@ -552,7 +645,7 @@ function hubFrame(now, dt) {
   const L = hubLayout(), hands = [];
   P.slice(0, NP()).forEach((pl) => { if (live(pl, now) && pl.xf) { const sl = pl.slm || pl.lm; [15, 16, 19, 20].forEach((i) => { if (sl[i].v > 0.3) hands.push(pl.xf(sl[i])); }); } });
   L.forEach((b, i) => {
-    const touching = hands.some((h) => dist(h, [b.x, b.y]) < b.r * 1.15);
+    const touching = now - G.hubAt > 1500 && hands.some((h) => dist(h, [b.x, b.y]) < b.r * 1.15);
     G.hover[i] = clamp((G.hover[i] || 0) + (touching ? dt / 1000 : -dt / 600), 0, 1);
     if (touching && Math.floor(G.hover[i] * 8) !== Math.floor((G.hover[i] - dt / 1000) * 8)) tick(Math.floor(G.hover[i] * 8));
     if (G.hover[i] >= 1) { G.hover[i] = 0; choose(b); }
@@ -724,7 +817,18 @@ function bigText(text, x, y, size, fill = '#fff', wobble = 0, align = 'center') 
   ctx.lineWidth = size * 0.17; ctx.strokeStyle = '#2a1660'; ctx.lineJoin = 'round'; ctx.strokeText(text, 0, 0);
   ctx.fillStyle = fill; ctx.fillText(text, 0, 0); ctx.restore();
 }
-function emoji(e, x, y, size, rot = 0) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.font = `${Math.round(size)}px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e, 0, size * 0.05); ctx.restore(); }
+const EMO = new Map();
+function emoji(e, x, y, size, rot = 0) {
+  const b = Math.max(16, Math.ceil(size / 12) * 12), key = e + '|' + b + '|' + DPR;
+  let c = EMO.get(key);
+  if (!c) {
+    if (EMO.size > 120) EMO.clear();
+    c = document.createElement('canvas'); c.width = c.height = Math.ceil(b * 1.35 * DPR); const x2 = c.getContext('2d'); x2.scale(DPR, DPR);
+    x2.font = `${b}px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif`; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillText(e, b * 0.675, b * 0.7); EMO.set(key, c);
+  }
+  const k = size / b, d = b * 1.35 * k;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(c, -d / 2, -d / 2, d, d); ctx.restore();
+}
 function roundRect(x, y, w, h, r, c = ctx) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function burst(x, y, color, n) { if (Q.level) n = Math.floor(n / 2); if (parts.length > (Q.level ? 220 : 500)) n = Math.floor(n / 3); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = 3 + Math.random() * 9; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 6, life: 1, c: Math.random() < 0.3 ? '#fff' : (Math.random() < 0.5 ? color : COLORS[Math.floor(Math.random() * 7)]), r: 4 + Math.random() * 7, rot: Math.random() * 6, star: Math.random() < 0.4, g: 0.35 }); } }
 function sparkle(x, y, c) { if (parts.length < (Q.level ? 250 : 600)) parts.push({ x, y, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random() * 2, life: 0.7, c, r: 3 + Math.random() * 4, rot: 0, star: true, g: 0.02 }); }
@@ -1013,8 +1117,13 @@ function headwear(kind, r, t) {
 }
 function drawAvatar(pl, now) {
   const lm = pl.slm || pl.lm, X = pl.xf; if (!lm || !X) return;
-  const t = now / 1000, lk = look(isKid(pl)), pt = (i) => X(lm[i]), vis = (i) => lm[i].v > 0.3;
-  const sA = pt(11), sB = pt(12), hA = pt(23), hB = pt(24);
+  const t = now / 1000, lk = look(isKid(pl)), vis = (i) => lm[i].v > 0.3;
+  // cartoon proportions: a slim or side-on body still gets a sturdy torso to wear the outfit
+  const raw = (i) => X(lm[i]);
+  const widen = (a, b, min) => { const d = dist(a, b); if (d >= min) return [a, b]; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ux = d > 1 ? (a[0] - b[0]) / d : (a[0] <= b[0] ? -1 : 1), uy = d > 1 ? (a[1] - b[1]) / d : 0; return [[mx + ux * min / 2, my + uy * min / 2], [mx - ux * min / 2, my - uy * min / 2]]; };
+  const tl = dist(raw(11).map((v, k) => (v + raw(12)[k]) / 2), raw(23).map((v, k) => (v + raw(24)[k]) / 2));
+  const [sA, sB] = widen(raw(11), raw(12), tl * 0.62), [hA, hB] = widen(raw(23), raw(24), tl * 0.5);
+  const fixed = { 11: sA, 12: sB, 23: hA, 24: hB }, pt = (i) => fixed[i] || raw(i);
   const s = Math.max(24, dist(sA, sB)), ow = Math.max(3, s * 0.045), arm = s * 0.3, leg = s * 0.37;
   const sc = [(sA[0] + sB[0]) / 2, (sA[1] + sB[1]) / 2], hc = [(hA[0] + hB[0]) / 2, (hA[1] + hB[1]) / 2];
   pl.joy *= 0.96; pl.glow *= 0.94;
@@ -1057,7 +1166,6 @@ function drawAvatar(pl, now) {
   face(0, r * 0.12, r * 0.92, { joy: pl.joy, blink: now > pl.blinkAt && now < pl.blinkAt + 140, lashes: lk.kid });
   if (lk.head) headwear(lk.head, r, t);
   ctx.restore();
-  if (NP() === 2 && pl.id < 2 && G.mode === 'hub') bigText(lk.kid ? S.name : 'Big Flower', cx, cy - r * 2.1, Math.max(18, H * 0.032), '#fff');
   if (pl.jumpFlash > 0.05) { ctx.globalAlpha = pl.jumpFlash; starPath(X.ox, PADY(), GAP() * 0.28 * (1.5 - pl.jumpFlash)); ctx.fillStyle = '#fff'; ctx.fill(); ctx.globalAlpha = 1; pl.jumpFlash *= 0.9; }
   ctx.restore();
 }
@@ -1088,10 +1196,8 @@ function drawBloom(beatK, next, sNow) {
   face(x, y - s * 0.3, s * 0.32, { joy: arms || hop > 0.3 ? 0.5 : 0 });
 }
 function drawMirror() {
-  if (!camStream || video.readyState < 2) return;
-  const w = Math.min(W * 0.16, 240), h = w * 0.62, x = W - w - W * 0.02, y = H * 0.11;
-  ctx.save(); roundRect(x - 5, y - 5, w + 10, h + 10, 20); const g = ctx.createLinearGradient(x, y, x + w, y + h); COLORS.forEach((c, i) => g.addColorStop(i / 6, c)); ctx.fillStyle = g; ctx.fill();
-  roundRect(x, y, w, h, 15); ctx.clip(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, w, h); ctx.restore();
+  const on = !!camStream && ['play', 'countin', 'waitmusic', 'intro'].includes(G.mode) && H <= W * 1.05;
+  if (on !== G.mirrorOn) { G.mirrorOn = on; $('mirror').classList.toggle('on', on); }
 }
 function drawMeter(now) {
   const cx = W / 2, cy = H * 0.15, R = Math.min(W * 0.1, H * 0.11), got = G.hits % 7;
@@ -1201,10 +1307,14 @@ function drawCalib(now) {
 /* ============================== main loop ============================== */
 const flashes = [0, 0, 0];
 let lastNow = performance.now();
+const PF = window.__prof ? { t: 0, acc: {}, n: 0, mark(k) { const x = performance.now(); this.acc[k] = (this.acc[k] || 0) + x - this.t; this.t = x; } } : null;
+if (PF) window.__pf = PF;
 function frame(now) {
+  if (PF) { PF.t = performance.now(); PF.n++; }
   const dt = Math.min(100, now - lastNow); lastNow = now;
   if (['hub', 'play', 'countin', 'intro'].includes(G.mode) && !document.hidden) { Q.acc += dt; Q.n++; if (Q.n >= 90) { if (Q.acc / Q.n > 24 && Q.level < 2) stepDown(); Q.acc = 0; Q.n = 0; } }
   trackFrame(now);
+  if (PF) PF.mark('track');
   const t = now / 1000, sNow = songNow(), beatMs = 60000 / (G.bpm || 100);
   const ph = G.mode === 'play' ? (((sNow - G.offset) % beatMs) + beatMs) % beatMs / beatMs : (t * 1.6) % 1;
   const beatK = Math.pow(1 - ph, 3);
@@ -1214,9 +1324,11 @@ function frame(now) {
   ctx.save();
   if (G.shake > 0.3) { ctx.translate((Math.random() - 0.5) * G.shake, (Math.random() - 0.5) * G.shake); G.shake *= 0.85; }
   drawWorld(t, beatK);
+  if (PF) PF.mark('world');
   let next = null;
   if (G.mode === 'play') next = G.notes.find((n) => n.state === 'live' && n.t > sNow - 200);
   drawRoad(beatK, flashes, next && S.diff !== 'tiny' ? next.lane : -1);
+  if (PF) PF.mark('road');
   for (let l = 0; l < 3; l++) flashes[l] *= 0.9;
   P.slice(0, NP()).forEach((pl) => { if (pl.lm && pl.jumpFlash > 0.95) flashes[S.diff === 'tiny' ? 1 : pl.lane] = 1; });
   if (G.mode === 'play') {
@@ -1230,21 +1342,27 @@ function frame(now) {
     });
   }
   drawRings(now);
+  if (PF) PF.mark('notes');
   if (G.mode === 'calib') drawCalib(now);
   if (G.mode === 'end') drawEndBack(now);
   if (front) {
     if (G.mode === 'title') { DEMO.lm = demoPose(t); DEMO.seen = now; DEMO.x = 0.5; DEMO.fx = W * 0.7; DEMO.lift = 0; computeXf(DEMO); drawAvatar(DEMO, now); }
   } else P.slice(0, NP()).forEach((pl) => { if (live(pl, now)) drawAvatar(pl, now); });
+  if (PF) PF.mark('avatar');
   ctx.restore();
 
-  drawBloom(beatK, next, sNow);
+  if (G.mode !== 'title') drawBloom(beatK, next, sNow);
   drawParts();
-  if (G.mode === 'play' || G.mode === 'countin' || G.mode === 'waitmusic') drawMirror();
+  if (PF) PF.mark('parts');
+  drawMirror();
+  if (PF) PF.mark('mirror');
   if (G.mode === 'hub') drawHub(hubFrame(now, dt), now);
   if (G.mode === 'play') {
     drawFlyers(now); drawMeter(now);
-    if (G.praise) { const k = (now - G.praise.at) / 1100; if (k < 1) { const s = 1 + Math.sin(Math.min(1, k * 3) * Math.PI) * 0.25; bigText(G.praise.text, W / 2, H * 0.26, Math.min(W, H) * 0.11 * s, G.praise.color, Math.sin(k * 10) * 0.04); } }
+    if (G.praise) { const k = (now - G.praise.at) / 1100; if (k < 1) { const s = 1 + Math.sin(Math.min(1, k * 3) * Math.PI) * 0.25; bigText(G.praise.text, W / 2, H * 0.22, Math.min(W, H) * 0.095 * s, G.praise.color, Math.sin(k * 10) * 0.04); } }
     if (G.superUntil > now) { const k = (now - G.fireworks) / 1800; if (k < 1) bigText('Super star!', W / 2, H * 0.45, Math.min(W, H) * 0.14 * (0.8 + Math.min(1, k * 5) * 0.2), `hsl(${(now / 4) % 360},95%,65%)`, -0.05); }
+    const kid = kidPlayer();
+    if (!live(kid, now) && kid.seen && now - kid.seen > 1500) { bigText('Come back, ' + S.name + '!', W / 2, H * 0.42, Math.min(W, H) * 0.09, '#ffd23f', Math.sin(t * 3) * 0.04); if (now - (G.lostSaid || 0) > 6000) { G.lostSaid = now; Voice.say('Come back, ' + S.name + '! Step where I can see you!'); } }
     if (G.song === 'builtin' && sNow > G.endAt + 300) finish();
     else if (G.song === 'sc' && G.endAt && sNow > G.endAt + 1500) finish();
   }
@@ -1253,6 +1371,7 @@ function frame(now) {
   if (G.mode === 'waitmusic') bigText('Here comes the music…', W / 2, H * 0.32, Math.min(W, H) * 0.08);
   if (G.mode === 'end') drawEnd(now);
   if (!front && H > W * 1.05) bigText('Turn the phone sideways', W / 2, H / 2, W * 0.08, '#ffd23f');
+  if (PF) PF.mark('ui');
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -1303,6 +1422,7 @@ function updateSetup() {
   $('modenote').textContent = MODENOTES[S.mode]; $('skin2box').style.display = S.mode === 'duo' ? '' : 'none';
   $('nameinp').value = S.name; $('whoname').textContent = S.name; $('linkinp').value = S.link || '';
   $('linkinp').style.display = S.src === 'link' ? 'block' : 'none';
+  if ($('trackline')) $('trackline').textContent = TR.mode === 'none' ? '' : `Tracking: ${({ 'worker-gpu': 'background, graphics chip', 'worker-cpu': 'background, processor', 'page-gpu': 'on the page, graphics chip', 'page-cpu': 'on the page, processor' })[TR.mode]}, ${Math.round(TR.ms)} ms a frame.`;
   $('latline').textContent = S.lat == null ? 'Not checked yet. Using a normal guess.' : 'Learned delay: ' + S.lat + ' ms.';
   const open = WORLDS.filter((w) => Prog.stars >= w.need).length, items = ITEMS.filter((i) => Prog.stars >= i.need).length;
   $('progline').textContent = `${Prog.stars} stars, ${Prog.stickers.length} of 16 stickers, ${open} of 4 worlds, ${items} of ${ITEMS.length} outfits.`;
@@ -1350,12 +1470,21 @@ cv.addEventListener('pointerdown', (e) => {
   if (!['play', 'calib'].includes(G.mode)) return;
   if (e.clientY < H * 0.25) fakeHands(); else fakeJump(e.clientX < W / 3 ? 0 : e.clientX > W * 2 / 3 ? 2 : 1);
 });
-window.__rh = { G, P, S, Prog, fakeJump, fakeHands, fakeLm, songNow, hubLayout, choose, finish, enterHub };
+window.__rh = { TR, Music, Q, G, P, S, Prog, fakeJump, fakeHands, fakeLm, songNow, hubLayout, choose, finish, enterHub };
 
 /* keep the phone awake, fill the screen, go sideways */
 let wake = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { /* fine */ } }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && G.mode !== 'title') keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (['play', 'countin', 'intro', 'waitmusic'].includes(G.mode)) { Music.stop(); SC.stop(); Voice.hush(); G.song = null; G.wasHidden = true; }
+    return;
+  }
+  if (AC && AC.state !== 'running') AC.resume().catch(() => {});
+  if (G.mode !== 'title') keepAwake();
+  if (G.wasHidden) { G.wasHidden = false; enterHub(); Voice.say("Let's play again!", true); }
+});
+window.addEventListener('pointerdown', () => { if (AC && AC.state !== 'running') AC.resume().catch(() => {}); }, { passive: true });
 async function goFull() { try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch { /* not supported, that is fine */ } }
 </script>
 </body>
