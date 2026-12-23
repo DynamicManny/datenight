@@ -755,7 +755,7 @@ function choose(b) {
   setMode('intro'); G.introAt = performance.now();
   const w = G.world;
   Voice.say((b.kind === 'sc' ? `Gracie's Corner in ${w.name}! ` : `${w.name}! `) + w.intro, true);
-  setTimeout(() => { if (G.mode === 'intro') startCountdown(); }, 3200);
+  setTimeout(() => { if (G.mode === 'intro') startCountdown(); }, 900 + new Set(w.mix).size * 900 + 400);
 }
 function startCountdown() {
   setMode('countin'); G.countAt = performance.now();
@@ -843,7 +843,7 @@ function judge() {
     if (note.state !== 'live') continue;
     const d = note.t - sNow;
     // a fireball always comes down her lane, so she has to step out of the way
-    if (note.type === 'dodge' && note.lane === -1 && d < G.approach + 100) note.lane = live(kid, now) ? kid.lane : 1;
+    if (note.type === 'dodge' && note.lane === -1 && d < G.approach + 100) { note.lane = live(kid, now) ? kid.lane : 1; note.dir = note.lane === 0 ? 1 : note.lane === 2 ? -1 : (kid.x < 0.5 ? -1 : 1); }
     if (!note.cued && CUE[note.type] && d < CUE[note.type][1]) { note.cued = true; Voice.say(CUE[note.type][0], note.type === 'dodge'); G.cue = { type: note.type, at: now, note }; }
     const when = now + d + L, lo = when - 420, hi = when + 560;
     if (note.type === 'dodge') { if (now >= when + 120) { if (live(kid, now) && kid.lane !== note.lane) hit(note, sNow, kid); else bump(note, kid); } continue; }
@@ -1337,7 +1337,6 @@ function drawNote(n, tt, t) {
     ctx.save(); ctx.translate(x, y - r * 1.0 - (w.dodge === 'jelly' ? Math.abs(Math.sin(t * 4)) * r * 0.3 : 0)); glowFast(0, 0, r * 2.2, w.dodge === 'fireball' ? 0.6 : 0.35);
     if (w.dodge === 'fireball') ctx.rotate(Math.sin(roll) * 0.1);
     hazardBody(w.dodge, r, t); ctx.restore();
-    if (tt > 0.35 && tt < 0.98 && n.state === 'live') bigText('Move!', x, y - r * 2.6, Math.max(20, r * 0.75), '#ff5d5d', Math.sin(t * 10) * 0.06);
     return;
   }
   const r = GAP() * (n.type === 'hands' ? 0.3 : 0.32) * sc;
@@ -1353,7 +1352,6 @@ function drawNote(n, tt, t) {
     const k = clamp((1 - tt) / 0.45, 0, 1), rr = r * (1.25 + k * 1.6);
     ctx.save(); ctx.strokeStyle = n.color; ctx.globalAlpha *= 1 - k * 0.5; ctx.lineWidth = Math.max(4, r * 0.14); ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke(); ctx.restore();
   }
-  if (tt > 0.4 && n.state === 'live') { const word = n.type === 'hands' ? 'Hands up!' : n.type === 'punch' ? 'Punch!' : 'Kick!'; bigText(word, x, y - r * 1.9, Math.max(20, r * 0.62), '#fff', Math.sin(t * 8) * 0.04); }
 }
 function drawDebris(now) {
   for (let i = debris.length - 1; i >= 0; i--) {
@@ -1389,7 +1387,8 @@ const OUTFIT = {
   starlight: { top: '#2b3a9e', sleeve: null, skirt: 'long', cols: ['#4a60e0', '#1a2170'], legs: '#ffd6ef', shoe: '#e0b43a', stars: true },
   gi: { top: '#fbfaff', sleeve: '#fbfaff', long: true, skirt: 'gi', legs: '#fbfaff', legW: 1.35, shoe: 'bare' },
   explorer: { top: '#2ab0a0', sleeve: '#2ab0a0', vest: '#d0a96b', skirt: 'shorts', shorts: '#a8844f', legs: 'skin', shoe: '#8a5a2b' },
-  adult: { top: '#1fb3a5', sleeve: '#1fb3a5', skirt: 'shorts', shorts: '#33508f', legs: 'skin', shoe: '#ffffff' }
+  adult: { top: '#1fb3a5', sleeve: '#1fb3a5', skirt: 'shorts', shorts: '#33508f', legs: 'skin', shoe: '#ffffff' },
+  coach: { top: '#2fae5c', sleeve: null, skirt: 'shorts', shorts: '#23864a', legs: 'skin', shoe: '#ffd23f' }
 };
 const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 const lerp2 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
@@ -1428,7 +1427,8 @@ function drawFigure(F) {
   else if (L.back === 'cape') drawCape(Ls, Rs, hc, th, s, t);
 
   // hair that hangs behind the head and shoulders
-  const back = hairBackPath(L.hair, r, t);
+  if (L.hair === 'petals') { ctx.save(); ctx.translate(hx, hy); for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + Math.sin(t * 2) * 0.05; ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0, -r * 1.25, r * 0.42, r * 0.6, 0, 0, TAU); ctx.fillStyle = COLORS[i % 7]; ctx.fill(); ctx.lineWidth = ow; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore(); } ctx.restore(); }
+  const back = L.hair === 'petals' ? null : hairBackPath(L.hair, r, t);
   if (back) FL(inHead(back), HAIR, inHead((c) => hairShine(c, L.hair, r)));
 
   // legs and feet
@@ -1515,7 +1515,7 @@ function drawFigure(F) {
   // neck, head, hair at the front
   SK([[hx, hy + r * 0.55], [sc[0], sc[1] - s * 0.05]], r * 0.42, skin);
   FL(inHead((c) => c.arc(0, 0, r, 0, TAU)), skin, inHead((c) => { c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.arc(-r * 0.3, -r * 0.3, r * 0.45, 0, TAU); c.fill(); }));
-  FL(inHead((c) => hairFrontPath(c, L.hair, r)), HAIR, inHead((c) => hairShine(c, 'front', r)));
+  if (L.hair !== 'petals') FL(inHead((c) => hairFrontPath(c, L.hair, r)), HAIR, inHead((c) => hairShine(c, 'front', r)));
 
   // pass 1: the ink silhouette
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1722,6 +1722,101 @@ function drawMannequin(cx, cy, k, look, now, anchor = 'feet') {
   return drawFigure({ pt, vis, look, now, joy: 0.3, blink: false, tilt: 0 });
 }
 
+/* ============================== Coach Bloom ============================== */
+// A flower friend who does every move just before it is due, so she can copy instead of read.
+const COACH_LOOK = { kid: true, skin: '#7ad98f', hair: 'petals', dress: 'coach', head: 'none', back: 'none', shoes: 'plain', wand: 'none' };
+const COACH_BASE = (() => {
+  const p = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, v: 1 }));
+  const set = (i, x, y) => { p[i] = { x, y, v: 1 }; };
+  set(0, 0.5, 0.17); set(2, 0.47, 0.15); set(5, 0.53, 0.15); set(7, 0.45, 0.17); set(8, 0.55, 0.17);
+  set(11, 0.43, 0.31); set(12, 0.57, 0.31); set(13, 0.39, 0.42); set(14, 0.61, 0.42); set(15, 0.38, 0.52); set(16, 0.62, 0.52); set(19, 0.375, 0.55); set(20, 0.625, 0.55);
+  set(23, 0.455, 0.58); set(24, 0.545, 0.58); set(25, 0.45, 0.74); set(26, 0.55, 0.74); set(27, 0.45, 0.9); set(28, 0.55, 0.9);
+  return p;
+})();
+const ease = (k) => k * k * (3 - 2 * k);
+function coachPose(move, side, k, t, beatK) {
+  const p = COACH_BASE.map((q) => ({ ...q })), lerpTo = (i, x, y) => { p[i].x += (x - p[i].x) * k; p[i].y += (y - p[i].y) * k; };
+  const L = { e: 13, w: 15, f: 19, s: 11, k: 25, a: 27 }, R = { e: 14, w: 16, f: 20, s: 12, k: 26, a: 28 };
+  if (move === 'idle') { const b = beatK * 0.012, sw = Math.sin(t * 2.2) * 0.02; p.forEach((q) => { q.y += b; q.x += sw * (q.y < 0.6 ? 1 : 0.3); }); lerpTo(15, 0.34, 0.47); lerpTo(16, 0.66, 0.47 - beatK * 0.03); return p; }
+  if (move === 'jump') { lerpTo(15, 0.33, 0.4); lerpTo(16, 0.67, 0.4); lerpTo(13, 0.37, 0.36); lerpTo(14, 0.63, 0.36); p.forEach((q) => { q.y -= 0.09 * k; }); }
+  else if (move === 'hands') { lerpTo(13, 0.35, 0.2); lerpTo(14, 0.65, 0.2); lerpTo(15, 0.3, 0.0); lerpTo(16, 0.7, 0.0); lerpTo(19, 0.29, -0.03); lerpTo(20, 0.71, -0.03); p.forEach((q) => { q.y -= 0.02 * k; }); }
+  else if (move === 'punch') {
+    const A = side < 0 ? L : R, B = side < 0 ? R : L, sx = p[A.s].x;
+    lerpTo(A.e, sx + side * 0.13, 0.31); lerpTo(A.w, sx + side * 0.26, 0.31); lerpTo(A.f, sx + side * 0.29, 0.31);
+    lerpTo(B.e, 0.5 - side * 0.11, 0.42); lerpTo(B.w, 0.5 - side * 0.02, 0.36); lerpTo(B.f, 0.5 - side * 0.01, 0.35);
+    p.forEach((q) => { q.x += side * 0.015 * k; });
+  } else if (move === 'kick') {
+    const A = side < 0 ? L : R;
+    lerpTo(A.k, 0.5 + side * 0.11, 0.63); lerpTo(A.a, 0.5 + side * 0.24, 0.62);
+    lerpTo(13, 0.36, 0.36); lerpTo(14, 0.64, 0.36); lerpTo(15, 0.32, 0.3); lerpTo(16, 0.68, 0.3);
+    p.forEach((q, i) => { if (i !== A.k && i !== A.a) q.x -= side * 0.02 * k; });
+  } else if (move === 'dodge') {
+    const step = side * 0.16 * k; p.forEach((q) => { q.x += step * (q.y < 0.6 ? 1.1 : 1); });
+    lerpTo(15, p[15].x - side * 0.05, 0.4); lerpTo(16, p[16].x - side * 0.05, 0.4);
+  }
+  return p;
+}
+const coach = { x: 0, side: -1 };
+// which move is coming, and how far into showing it Bloom should be (peaks a little before it is due)
+function coachMove(now, sNow, beatK) {
+  if (G.mode === 'intro') {
+    const moves = [...new Set(G.world.mix)], per = 900, i = Math.floor((now - G.introAt - 500) / per);
+    if (i < 0 || i >= moves.length) return { move: 'idle', k: 0, i: -1 };
+    const ph = ((now - G.introAt - 500) % per) / per;
+    return { move: moves[i], side: i % 2 ? 1 : -1, k: ease(clamp(Math.sin(ph * Math.PI) * 1.4, 0, 1)), i };
+  }
+  if (G.mode !== 'play') return { move: 'idle', k: 0 };
+  const n = G.notes.find((x) => x.state === 'live' && x.t - sNow > -150);
+  if (!n) return { move: 'idle', k: 0 };
+  const d = n.t - sNow, lead = n.type === 'dodge' ? 650 : 380, k = ease(clamp(1 - Math.abs(d - lead) / 460, 0, 1));
+  const side = n.type === 'dodge' ? (n.dir || 1) : n.side;
+  return { move: k > 0.02 ? n.type : 'idle', side, k, note: n };
+}
+function drawCoach(now, sNow, beatK) {
+  const t = now / 1000, kid = kidPlayer(), H2 = H * 0.42, k = H2 / 0.86;
+  const kx = live(kid, now) && kid.xf ? kid.xf.ox : W / 2;
+  const want = kx < W / 2 ? 1 : -1; if (want !== coach.side && Math.abs(kx - W / 2) > W * 0.08) coach.side = want;
+  const tx = coach.side < 0 ? W * 0.1 : W * 0.9; coach.x = coach.x ? coach.x + (tx - coach.x) * 0.06 : tx;
+  const m = coachMove(now, sNow, beatK), foot = PADY() + GAP() * 0.02;
+  const pose = coachPose(m.move === 'idle' ? 'idle' : m.move, m.side || 1, m.move === 'idle' ? 1 : m.k, t, beatK);
+  let lo = 1, hi = 0; pose.forEach((q) => { lo = Math.min(lo, q.x); hi = Math.max(hi, q.x); });
+  const pad = H2 * 0.34, cx = clamp(coach.x, pad - (lo - 0.5) * k, W - pad - (hi - 0.5) * k);
+  const f = (p) => [cx + (p.x - 0.5) * k, foot - (0.9 - p.y) * k];
+  ctx.save();
+  glowFast(cx, foot - H2 * 0.45, H2 * 0.75, 0.35 + (m.move !== 'idle' ? m.k * 0.4 : 0));
+  ctx.fillStyle = 'rgba(30,10,60,.2)'; ctx.beginPath(); ctx.ellipse(cx, foot + 4, H2 * 0.2, H2 * 0.045, 0, 0, TAU); ctx.fill();
+  const { pt, vis } = figurePoints(pose, f);
+  quietFx = true;
+  const head = drawFigure({ pt, vis, look: COACH_LOOK, now, joy: m.move !== 'idle' && m.k > 0.6 ? 0.5 : 0.25, blink: false, tilt: m.move === 'dodge' ? (m.side || 1) * 0.15 * m.k : Math.sin(t * 2) * 0.05 });
+  quietFx = false;
+  // motion marks: where the move goes
+  if (m.move !== 'idle' && m.k > 0.25) {
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(3, H2 * 0.016);
+    const a = m.k;
+    if (m.move === 'punch') { const w = f(pose[m.side < 0 ? 15 : 16]); for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(w[0] - m.side * H2 * 0.08, w[1] + i * H2 * 0.03); ctx.lineTo(w[0] - m.side * H2 * (0.08 + 0.12 * a), w[1] + i * H2 * 0.04); ctx.stroke(); } starPath(w[0] + m.side * H2 * 0.06, w[1], H2 * 0.05 * a, t * 4); ctx.fillStyle = '#ffd23f'; ctx.fill(); }
+    else if (m.move === 'kick') { const an = f(pose[m.side < 0 ? 27 : 28]); ctx.beginPath(); ctx.arc(an[0] - m.side * H2 * 0.08, an[1] + H2 * 0.1, H2 * 0.14, m.side < 0 ? -0.6 : Math.PI - 0.4, m.side < 0 ? 0.6 : Math.PI + 0.6); ctx.stroke(); starPath(an[0] + m.side * H2 * 0.05, an[1], H2 * 0.05 * a, t * 4); ctx.fillStyle = '#ffd23f'; ctx.fill(); }
+    else if (m.move === 'jump') { for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(cx + i * H2 * 0.07, foot + 2); ctx.lineTo(cx + i * H2 * 0.09, foot + H2 * 0.06 * a); ctx.stroke(); } }
+    else if (m.move === 'hands') { [15, 16].forEach((i) => { const w = f(pose[i]); starPath(w[0], w[1] - H2 * 0.06, H2 * 0.05 * a, t * 3); ctx.fillStyle = '#ffd23f'; ctx.fill(); }); }
+    else if (m.move === 'dodge') { const y = foot - H2 * 0.35; for (let i = 0; i < 3; i++) { const x = cx - (m.side || 1) * H2 * (0.25 + i * 0.09); ctx.globalAlpha = a * (1 - i * 0.28); ctx.beginPath(); ctx.moveTo(x, y - H2 * 0.05); ctx.lineTo(x + (m.side || 1) * H2 * 0.05, y); ctx.lineTo(x, y + H2 * 0.05); ctx.stroke(); } ctx.globalAlpha = 1; }
+  }
+  ctx.restore();
+  return head;
+}
+// a fireball is coming: big arrows on the road point the safe way
+function drawDodgeArrows(now, sNow) {
+  for (const n of G.notes) {
+    if (n.type !== 'dodge' || n.state !== 'live' || n.lane < 0) continue;
+    const d = n.t - sNow; if (d > G.approach || d < -100) continue;
+    const dir = n.dir || 1, [x] = notePos(n.lane, 1), y = PADY() - GAP() * 0.05, s = GAP() * 0.16, pulse = (now / 400) % 1;
+    for (let i = 0; i < 3; i++) {
+      const u = (i / 3 + pulse) % 1, cx = x + dir * GAP() * (0.42 + u * 0.6);
+      ctx.save(); ctx.globalAlpha = Math.sin(u * Math.PI) * 0.95; ctx.translate(cx, y); ctx.scale(dir, 1);
+      ctx.beginPath(); ctx.moveTo(-s * 0.5, -s); ctx.lineTo(s * 0.5, 0); ctx.lineTo(-s * 0.5, s); ctx.lineTo(-s * 0.1, 0); ctx.closePath();
+      ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore();
+    }
+  }
+}
+
 /* ============================== screens drawn on the canvas ============================== */
 function drawBloom(beatK, next, sNow) {
   const x = W * 0.08, base = H * 0.9, s = Math.min(W, H) * 0.1;
@@ -1736,11 +1831,7 @@ function drawBloom(beatK, next, sNow) {
   ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(x, y - s * 0.3, s * 0.32, 0, TAU); ctx.fill();
   face(x, y - s * 0.3, s * 0.32, { joy: arms || hop > 0.3 || punch > 0.3 ? 0.5 : 0 });
   ctx.restore();
-  if (next && NOTE_ICON[next.type] && next.t - sNow < 1500 && next.t - sNow > -200) {
-    const bx = x + s * 0.95, by = y - s * 1.1; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, s * 0.42, 0, TAU); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(bx - s * 0.3, by + s * 0.3); ctx.lineTo(bx - s * 0.5, by + s * 0.6); ctx.lineTo(bx - s * 0.1, by + s * 0.4); ctx.fillStyle = '#fff'; ctx.fill();
-    emoji(NOTE_ICON[next.type], bx, by, s * 0.5);
-  }
+
 }
 function drawBubble(b, hv, now, opts) {
   const t = now / 1000, shake = G.lockShake && G.lockShake.w === (opts.shakeKey || b.key) ? Math.sin((now - G.lockShake.at) / 30) * Math.max(0, 1 - (now - G.lockShake.at) / 500) * 12 : 0;
@@ -1951,7 +2042,7 @@ function frame(now) {
   if (G.mode === 'end') drawEndBack(now);
   if (G.mode === 'title') { DEMO.lm = demoPose(t); DEMO.seen = now; DEMO.x = 0.5; DEMO.fx = W * 0.7; DEMO.size = 0.46; DEMO.lift = 0; computeXf(DEMO); drawAvatar(DEMO, now, kidLook()); }
   else if (G.mode === 'dressup') { const kid = kidPlayer(); if (live(kid, now)) { drawMirrorFrame(kid); drawAvatar(kid, now); } }
-  else if (!front) P.slice(0, NP()).forEach((pl) => { if (live(pl, now)) drawAvatar(pl, now); });
+  else if (!front) { if (G.mode === 'play') drawDodgeArrows(now, sNow); P.slice(0, NP()).forEach((pl) => { if (live(pl, now)) drawAvatar(pl, now); }); }
   if (PF) PF.mark('avatar');
   // notes are drawn in front of her, so she can always see what is coming
   if (G.mode === 'play') {
@@ -1973,7 +2064,7 @@ function frame(now) {
   if (PF) PF.mark('notes');
   ctx.restore();
 
-  if (G.mode !== 'title' && G.mode !== 'dressup') drawBloom(beatK, next, sNow);
+  if (['play', 'countin', 'intro', 'waitmusic'].includes(G.mode)) drawCoach(now, sNow, beatK); else if (G.mode !== 'title' && G.mode !== 'dressup') drawBloom(beatK, null, sNow);
   drawParts();
   if (PF) PF.mark('parts');
   drawMirror();
@@ -1992,8 +2083,8 @@ function frame(now) {
   if (G.mode === 'intro') {
     const k = clamp((now - G.introAt) / 500, 0, 1), s = 0.4 + Math.sin(k * Math.PI / 2) * 0.6;
     bigText(G.world.name + '!', W / 2, H * 0.36, Math.min(W, H) * 0.14 * s, '#ffd23f', Math.sin(t * 3) * 0.04);
-    const moves = [...new Set(G.world.mix)], sz = Math.min(W, H) * 0.075;
-    moves.forEach((m, i) => { const x = W / 2 + (i - (moves.length - 1) / 2) * sz * 1.6, y = H * 0.18, pop = clamp((now - G.introAt - 600 - i * 250) / 300, 0, 1); if (!pop) return; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, sz * 0.7 * pop, 0, TAU); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); emoji(MOVE_ICON[m], x, y, sz * 0.8 * pop); });
+    const moves = [...new Set(G.world.mix)], sz = Math.min(W, H) * 0.075, cm = coachMove(now, 0, 0);
+    moves.forEach((m, i) => { const x = W / 2 + (i - (moves.length - 1) / 2) * sz * 1.6, y = H * 0.18, pop = clamp((now - G.introAt - 600 - i * 250) / 300, 0, 1); if (!pop) return; const on = cm.i === i; ctx.fillStyle = on ? '#ffd23f' : '#fff'; ctx.beginPath(); ctx.arc(x, y, sz * (on ? 0.85 : 0.7) * pop, 0, TAU); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); emoji(MOVE_ICON[m], x, y, sz * (on ? 0.95 : 0.8) * pop); });
   }
   if (G.mode === 'countin') { const k = (now - G.countAt) / 1000, n = 3 - Math.floor(k); bigText(n > 0 ? String(n) : 'Go!', W / 2, H * 0.36, Math.min(W, H) * (0.24 + (k % 1) * 0.08), COLORS[Math.max(0, n) * 2 % 7]); }
   if (G.mode === 'waitmusic') bigText('Here comes the music…', W / 2, H * 0.32, Math.min(W, H) * 0.08);
