@@ -466,7 +466,7 @@ const video = $('cam');
 let landmarker = null, camStream = null, camTrack = null, poseReady = false, lastVT = -1, lastDetect = 0;
 const TR = { worker: null, busy: false, mode: 'none', fails: 0, sentAt: 0, ms: 0, cpu: false, restarting: false };
 const P = [mkPlayer(0), mkPlayer(1)];
-function mkPlayer(i) { return { slm: null, sd: null, smT: 0, slift: 0, id: i, seen: 0, lm: null, x: 0.5, base: null, torso: 0.2, lift: 0, lastY: null, lastSh: null, home: null, sox: null, hopAt: 0, jumps: [], punches: [], punchOut: [false, false], kicks: [], kickUp: false, dizzyUntil: 0, arm: 0.3, size2: null, handsUp: false, handsAt: 0, lane: 1, jumpFlash: 0, span: null, tilt: 0, joy: 0, glow: 0, xf: null, pw: [null, null], blinkAt: 0 }; }
+function mkPlayer(i) { return { slm: null, sd: null, smT: 0, slift: 0, id: i, seen: 0, lm: null, x: 0.5, base: null, torso: 0.2, lift: 0, lastY: null, lastSh: null, sox: null, hopAt: 0, jumps: [], punches: [], punchOut: [false, false], kicks: [], kickUp: false, dizzyUntil: 0, arm: 0.3, size2: null, handsUp: false, handsAt: 0, lane: 1, jumpFlash: 0, span: null, tilt: 0, joy: 0, glow: 0, xf: null, pw: [null, null], blinkAt: 0 }; }
 
 async function startCamera() {
   if (camStream) return true;
@@ -482,7 +482,7 @@ async function startCamera() {
     video.srcObject = camStream; await video.play(); return true;
   } catch (e) { toast('The camera would not start. Allow the camera and try again.', 4500); return false; }
 }
-function stopCamera() { if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; camTrack = null; const pv = $('prev'); if (pv) pv.srcObject = null; P.forEach((pl) => { pl.lm = null; pl.slm = null; pl.base = null; pl.lastY = null; pl.span = null; pl.home = null; }); }
+function stopCamera() { if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; camTrack = null; const pv = $('prev'); if (pv) pv.srcObject = null; P.forEach((pl) => { pl.lm = null; pl.slm = null; pl.base = null; pl.lastY = null; pl.span = null; }); }
 const WORKER_SRC = `
 let lm = null, ts = 0;
 self.onmessage = async (e) => {
@@ -567,13 +567,14 @@ function trackFrame(now) {
 }
 function handlePoses(poses, now, recv = performance.now()) {
   const list = poses.map((lm) => lm.map((p) => ({ x: 1 - p.x, y: p.y, v: p.visibility == null ? 1 : p.visibility })))
-    .filter((lm) => lm[11].v > 0.4 && lm[12].v > 0.4 && lm[23].v > 0.3 && lm[24].v > 0.3)
+    .filter((lm) => lm[11].v > 0.35 && lm[12].v > 0.35 && lm[23].v > 0.12 && lm[24].v > 0.12)
     .sort((a, b) => (a[23].x + a[24].x) - (b[23].x + b[24].x));
-  const hip = (lm) => (lm[23].x + lm[24].x) / 2;
-  // keep each person on their own character, even when they swap sides or one steps out
-  if (NP() === 2 && P[0].lm && P[1].lm && now - P[0].seen < 800 && now - P[1].seen < 800) {
-    if (list.length === 2 && Math.abs(hip(list[0]) - P[1].x) + Math.abs(hip(list[1]) - P[0].x) < Math.abs(hip(list[0]) - P[0].x) + Math.abs(hip(list[1]) - P[1].x)) list.reverse();
-    if (list.length === 1) { const i = Math.abs(hip(list[0]) - P[0].x) <= Math.abs(hip(list[0]) - P[1].x) ? 0 : 1; updatePlayer(P[i], list[0], now, recv); return; }
+  const hip = (lm) => (lm[23].x + lm[24].x) / 2, tor = (lm) => Math.max(0.05, (lm[23].y + lm[24].y - lm[11].y - lm[12].y) / 2);
+  // keep each person on their own character: a grown-up and a 5 year old are very different sizes, so size counts more than position
+  if (NP() === 2 && (P[0].lm || P[1].lm) && list.length) {
+    const cost = (pl, lm) => !pl.lm || now - pl.seen > 4000 ? 0.6 : Math.abs(hip(lm) - pl.x) + 1.4 * Math.abs(Math.log(tor(lm) / pl.torso));
+    if (list.length === 1) { const i = cost(P[0], list[0]) <= cost(P[1], list[0]) ? 0 : 1; updatePlayer(P[i], list[0], now, recv); return; }
+    if (cost(P[0], list[1]) + cost(P[1], list[0]) < cost(P[0], list[0]) + cost(P[1], list[1])) list.reverse();
   }
   for (let i = 0; i < Math.min(list.length, NP()); i++) updatePlayer(P[i], list[i], now, recv);
 }
@@ -594,7 +595,8 @@ function updatePlayer(pl, lm, now, recv = now) {
   smoothPose(pl, lm, now);
   const sh = (lm[11].y + lm[12].y) / 2, hpx = (lm[23].x + lm[24].x) / 2, y = (lm[23].y + lm[24].y) / 2;
   const torso = Math.max(0.05, y - sh);
-  pl.lm = lm; pl.seen = recv; pl.torso += (torso - pl.torso) * 0.2; pl.x += (hpx - pl.x) * 0.5;
+  const bx = (hpx + (lm[11].x + lm[12].x) / 2) / 2;
+  pl.lm = lm; pl.seen = recv; pl.torso += (torso - pl.torso) * 0.2; pl.x += (bx - pl.x) * 0.6;
   if (pl.base === null) pl.base = y;
   const vy = pl.lastY === null ? 0 : (y - pl.lastY); pl.lastY = y;
   const svy = pl.lastSh === null ? 0 : (sh - pl.lastSh); pl.lastSh = sh;
@@ -620,12 +622,11 @@ function updatePlayer(pl, lm, now, recv = now) {
     if (foot && !pl.kickUp) { const lastK = pl.kicks.length ? pl.kicks[pl.kicks.length - 1].t : -1e9; if (now - lastK > 400) { pl.kicks.push({ t: now, side: lm[foot].x < hpx ? -1 : 1 }); if (pl.kicks.length > 12) pl.kicks.shift(); } }
     pl.kickUp = !!foot;
   }
-  // the middle lane is wherever she stands while the world is being introduced, so the phone does not need to be dead centre
-  if (pl.home == null) pl.home = clamp(pl.x, 0.35, 0.65); else if (G.mode === 'intro' || G.mode === 'countin' || G.mode === 'waitmusic') pl.home = clamp(pl.home + (pl.x - pl.home) * 0.05, 0.35, 0.65);
-  const lx = pl.x - pl.home, IN = 0.075, OUT = 0.045;
+  // three fixed sections of the camera picture: left, middle, right. A small overlap stops flicker at the edges.
+  const lx = pl.x - 0.5, IN = 0.085, OUT = 0.055;
   if (pl.lane === 1) pl.lane = lx < -IN ? 0 : lx > IN ? 2 : 1; else if (pl.lane === 0) { if (lx > -OUT) pl.lane = lx > IN ? 2 : 1; } else if (lx < OUT) pl.lane = lx < -IN ? 0 : 1;
 }
-const live = (pl, now) => pl.lm && (now - pl.seen < 600 || window.__fakePoses);
+const live = (pl, now) => pl.lm && (now - pl.seen < 1300 || window.__fakePoses);
 function isKid(pl) {
   if (pl.id > 1) return true; if (NP() === 1) return pl.id === 0;
   const a = P[0], b = P[1];
@@ -662,9 +663,9 @@ function computeXf(pl) {
   pl.size2 = pl.size2 == null || pl.id > 1 ? want : pl.size2 + (want - pl.size2) * 0.08;
   const scale = (H * pl.size2 * (both ? 1.18 : 1)) / Math.max(0.3, both ? Math.max(pl.span, o.span) : pl.span);
   const A = pl.id > 1 ? 1 : camAspect();
-  const dx = hx - (pl.home == null ? 0.5 : pl.home);
-  const tox = PLAYING() ? W / 2 + ((pl.lane - 1) + clamp(dx - (pl.lane - 1) * 0.1, -0.05, 0.05) * 3) * GAP() : W / 2 + clamp(dx / 0.1, -1.7, 1.7) * GAP();
-  pl.sox = pl.sox == null || pl.id > 1 ? tox : pl.sox + (tox - pl.sox) * 0.3;
+  const follow = clamp((pl.x - 0.5) / 0.17, -1.35, 1.35);
+  const tox = W / 2 + (PLAYING() ? follow * 0.55 + (pl.lane - 1) * 0.45 : follow * 1.2) * GAP();
+  pl.sox = pl.sox == null || pl.id > 1 ? tox : pl.sox + (tox - pl.sox) * 0.4;
   const ox = pl.id > 1 ? pl.fx : G.mode === 'dressup' ? W / 2 : pl.sox;
   const foot = pl.id > 1 ? (pl.fy || PADY() + GAP() * 0.04) : G.mode === 'dressup' ? H * 0.95 : PADY() + GAP() * 0.04;
   const oy = foot - (ank - hipY) * scale - pl.slift * H * (G.mode === 'dressup' ? 0.06 : 0.16);
@@ -861,8 +862,12 @@ function judge() {
       let good = false;
       if (note.type === 'jump') good = pl.jumps.some((j) => j >= lo && j <= hi) && (S.diff === 'tiny' || pl.lane === note.lane);
       else if (note.type === 'hands') good = pl.handsAt >= lo && pl.handsAt <= hi;
-      else if (note.type === 'punch') good = pl.punches.some((p) => p.t >= lo && p.t <= hi && (S.diff === 'tiny' || p.side === note.side)) || (S.diff === 'tiny' ? pl.punchOut[0] || pl.punchOut[1] : pl.punchOut[note.side > 0 ? 1 : 0]);
-      else if (note.type === 'kick') good = pl.kicks.some((k) => k.t >= lo && k.t <= hi && (S.diff !== 'big' || k.side === note.side)) || pl.kickUp;
+      else if (note.type === 'punch' || note.type === 'kick') {
+        // hand or foot, whichever she throws
+        const byHand = pl.punches.some((p) => p.t >= lo && p.t <= hi && (S.diff === 'tiny' || p.side === note.side)) || (S.diff === 'tiny' ? pl.punchOut[0] || pl.punchOut[1] : pl.punchOut[note.side > 0 ? 1 : 0]);
+        const byFoot = pl.kicks.some((k) => k.t >= lo && k.t <= hi && (S.diff !== 'big' || k.side === note.side)) || pl.kickUp;
+        good = byHand || byFoot;
+      }
       if (good) { ok = pl; break; }
     }
     if (ok) { ok.joy = 1; ok.glow = 1; hit(note, sNow, ok); }
