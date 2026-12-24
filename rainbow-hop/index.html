@@ -274,8 +274,10 @@ const worldById = (id) => WORLDS.find((w) => w.id === id) || WORLDS[0];
 
 // Her wardrobe. Everything here is original and all of it is hers from the start; she picks it herself in the Dress Up room.
 const WARDROBE = {
-  dress: [{ id: 'rainbow', name: 'rainbow dress', need: 0 }, { id: 'gown', name: 'princess gown', need: 0 }, { id: 'tutu', name: 'sparkle tutu', need: 0 },
-    { id: 'gi', name: 'karate outfit', need: 0 }, { id: 'explorer', name: 'explorer outfit', need: 0 }, { id: 'starlight', name: 'starlight gown', need: 0 }],
+  dress: [{ id: 'gown', name: 'princess gown', need: 0 }, { id: 'rose', name: 'rose gown', need: 0 }, { id: 'sunflower', name: 'sunflower gown', need: 0 },
+    { id: 'ocean', name: 'ocean pearl gown', need: 0 }, { id: 'moonbeam', name: 'moonbeam gown', need: 0 }, { id: 'starlight', name: 'starlight gown', need: 0 },
+    { id: 'butterfly', name: 'butterfly dress', need: 0 }, { id: 'candy', name: 'candy tutu', need: 0 }, { id: 'rainbow', name: 'rainbow dress', need: 0 },
+    { id: 'tutu', name: 'sparkle tutu', need: 0 }, { id: 'gi', name: 'karate outfit', need: 0 }, { id: 'explorer', name: 'explorer outfit', need: 0 }],
   hair: [{ id: 'puffs', name: 'puffs', need: 0 }, { id: 'curls', name: 'curls', need: 0 }, { id: 'braids', name: 'braids', need: 0 },
     { id: 'long', name: 'long princess hair', need: 0 }, { id: 'ponytail', name: 'ponytail', need: 0 }, { id: 'bun', name: 'bun', need: 0 }],
   head: [{ id: 'none', name: 'nothing', need: 0 }, { id: 'bow', name: 'a big bow', need: 0 }, { id: 'flowers', name: 'a flower crown', need: 0 },
@@ -808,11 +810,13 @@ function dressLayout() {
   // options sit beside her, out at arm's length, so resting hands never pick one
   const kid = kidPlayer(); let cx = W / 2, sy = H * 0.5, half = H * 0.06, reach = H * 0.2;
   if (live(kid, now) && kid.xf) { const sl = kid.slm || kid.lm, f = kid.xf, a = f(sl[11]), b = f(sl[12]), e = f(sl[13]), w = f(sl[15]); cx = (a[0] + b[0]) / 2; sy = (a[1] + b[1]) / 2; half = Math.abs(a[0] - b[0]) / 2; reach = Math.max(H * 0.12, dist(a, e) + dist(e, w)); }
-  const items = WARDROBE[G.du.cat], r = clamp(reach * 0.42, H * 0.075, H * 0.11), minY = ty + R + r * 1.25;
+  const all = WARDROBE[G.du.cat], per = all.length > 6 ? 5 : 6, pages = Math.ceil(all.length / per), page = (G.du.page || 0) % pages;
+  const items = all.slice(page * per, page * per + per).concat(pages > 1 ? [{ id: '__more', more: true }] : []);
+  const r = clamp(reach * 0.42, H * 0.075, H * 0.11), minY = ty + R + r * 1.25;
   const xs = [cx - half - Math.max(reach * 0.95, H * 0.2), cx + half + Math.max(reach * 0.95, H * 0.2)], ys = [sy - reach * 0.6, sy + reach * 0.02, sy + reach * 0.62];
   const opts = items.map((it, i) => {
     const side = i % 2, rowi = Math.floor(i / 2);
-    return { kind: 'opt', it, slot: G.du.cat, x: clamp(xs[side], r + 8, W - r - 8), y: clamp(Math.max(minY + rowi * r * 2.25, ys[rowi]) + Math.sin(now / 650 + i) * r * 0.05, r + 8, H - r - 8), r, key: 'o' + G.du.cat + it.id, locked: !owned(it) };
+    return { kind: it.more ? 'more' : 'opt', it, page, pages, slot: G.du.cat, x: clamp(xs[side], r + 8, W - r - 8), y: clamp(Math.max(minY + rowi * r * 2.25, ys[rowi]) + Math.sin(now / 650 + i) * r * 0.05, r + 8, H - r - 8), r, key: (it.more ? 'm' + page : 'o') + G.du.cat + it.id, locked: !owned(it) };
   });
   return top.concat(opts);
 }
@@ -826,7 +830,8 @@ const OOH = ['Ooh, pretty!', 'So sparkly!', 'Beautiful!', 'I love it!', 'So fanc
 function dressPick(b) {
   const now = performance.now();
   if (b.kind === 'done') { fanfare(); Voice.say('You look amazing! Pick a game!', true); enterHub(); return; }
-  if (b.kind === 'cat') { if (G.du.cat !== b.slot.id) { G.du.cat = b.slot.id; G.du.catAt = now; G.du.hover = {}; twinkle(); Voice.say(b.slot.name + '!', true); } return; }
+  if (b.kind === 'more') { G.du.page = (b.page + 1) % b.pages; G.du.catAt = now; G.du.hover = {}; twinkle(); Voice.say(b.page + 1 < b.pages ? 'More!' : 'Back to the start!', true); return; }
+  if (b.kind === 'cat') { if (G.du.cat !== b.slot.id) { G.du.cat = b.slot.id; G.du.page = 0; G.du.catAt = now; G.du.hover = {}; twinkle(); Voice.say(b.slot.name + '!', true); } return; }
   if (b.locked) { boop(); G.lockShake = { w: b.key, at: now }; Voice.say(`Collect ${b.it.need - Prog.stars} more stars to unlock that one!`, true); return; }
   if (Prog.wear[b.slot] === b.it.id) return;
   Prog.wear[b.slot] = b.it.id; if (b.slot === 'hair') { S.hair = b.it.id; saveS(); } saveProg();
@@ -1421,6 +1426,12 @@ const OUTFIT = {
   rainbow: { top: 'rainbow', sleeve: '#ff5d73', puff: true, skirt: 'aline', legs: '#c15cff', shoe: '#ff5d73' },
   gown: { top: '#ff7fbf', sleeve: '#ffb3dc', puff: true, skirt: 'ball', cols: ['#ffd0ea', '#ff6fb5'], legs: '#ffd6ef', shoe: '#ff7fbf' },
   tutu: { top: '#b48cff', sleeve: null, skirt: 'tutu', cols: ['#ffd6f2', '#ff9fd8'], legs: '#ffd6ef', shoe: '#b48cff' },
+  rose: { top: '#d6285a', sleeve: '#ff8fb1', puff: true, skirt: 'ball', cols: ['#ff7aa0', '#b5174a'], fold: 'rgba(120,10,50,.35)', legs: '#ffd6ef', shoe: '#d6285a', deco: 'roses' },
+  sunflower: { top: '#ffbf1f', sleeve: '#ffe58a', puff: true, skirt: 'ball', cols: ['#ffe680', '#ff9f1c'], fold: 'rgba(170,90,0,.35)', legs: '#fff1c2', shoe: '#ff9f1c', deco: 'petals' },
+  ocean: { top: '#16a7c4', sleeve: '#8fe7f0', puff: true, skirt: 'ball', cols: ['#79e6ea', '#1470b8'], fold: 'rgba(10,60,120,.35)', legs: '#d8f7ff', shoe: '#e8fbff', deco: 'waves' },
+  moonbeam: { top: '#9d86f5', sleeve: null, skirt: 'long', cols: ['#e9e0ff', '#7f66e0'], legs: '#ece6ff', shoe: '#e0d4ff', deco: 'moons' },
+  butterfly: { top: '#b86cf5', sleeve: null, skirt: 'aline', cols: ['#f3d2ff', '#9b4ce0'], legs: '#f3e2ff', shoe: '#b86cf5', deco: 'butterflies' },
+  candy: { top: '#3fcfa6', sleeve: '#ffb3dc', puff: true, skirt: 'tutu', cols: ['#c9ffeb', '#ff9fd8'], legs: '#ffe1f2', shoe: '#ff6fb5', deco: 'candy' },
   starlight: { top: '#2b3a9e', sleeve: null, skirt: 'long', cols: ['#4a60e0', '#1a2170'], legs: '#ffd6ef', shoe: '#e0b43a', stars: true },
   gi: { top: '#fbfaff', sleeve: '#fbfaff', long: true, skirt: 'gi', legs: '#fbfaff', legW: 1.35, shoe: 'bare' },
   explorer: { top: '#2ab0a0', sleeve: '#2ab0a0', vest: '#d0a96b', skirt: 'shorts', shorts: '#a8844f', legs: 'skin', shoe: '#8a5a2b' },
@@ -1428,6 +1439,51 @@ const OUTFIT = {
   coach: { top: '#2fae5c', sleeve: null, skirt: 'shorts', shorts: '#23864a', legs: 'skin', shoe: '#ffd23f' }
 };
 const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+// the little touches that make each gown its own (drawn inside the skirt)
+function dressDeco(c, kind, d) {
+  const { xL, xR, waistY, hemY, s, ow, t, sway } = d, W2 = xR - xL, H2 = hemY - waistY;
+  c.lineWidth = Math.max(1.5, ow * 0.7); c.strokeStyle = INK;
+  if (kind === 'roses') {
+    for (let i = 0; i < 6; i++) {
+      const x = xL + W2 * (i + 0.5) / 6, y = hemY - s * 0.2 - (i % 2) * s * 0.12, r = s * 0.12;
+      c.fillStyle = '#3aa35a'; c.beginPath(); c.ellipse(x - r * 1.1, y + r * 0.4, r * 0.7, r * 0.35, -0.4, 0, TAU); c.fill(); c.stroke();
+      c.fillStyle = '#ff2f6d'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke();
+      c.strokeStyle = '#9e0f3e'; c.beginPath(); for (let a = 0; a < 9; a += 0.3) { const rr = r * 0.75 * (1 - a / 10); c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.stroke(); c.strokeStyle = INK;
+    }
+  } else if (kind === 'petals') {
+    for (let i = 0; i < 11; i++) {
+      const x = xL + W2 * (i + 0.5) / 11;
+      c.fillStyle = i % 2 ? '#ff8a00' : '#ffb21f'; c.beginPath(); c.ellipse(x, hemY - s * 0.14, s * 0.09, s * 0.2, 0, 0, TAU); c.fill(); c.stroke();
+    }
+    c.fillStyle = '#8a4b14'; for (let i = 0; i < 3; i++) { const x = xL + W2 * (i + 1) / 4, y = waistY + H2 * 0.45; c.beginPath(); c.arc(x, y, s * 0.06, 0, TAU); c.fill(); c.fillStyle = '#ffc93c'; for (let k = 0; k < 8; k++) { c.beginPath(); c.ellipse(x + Math.cos(k * TAU / 8) * s * 0.11, y + Math.sin(k * TAU / 8) * s * 0.11, s * 0.06, s * 0.035, k * TAU / 8, 0, TAU); c.fill(); } c.fillStyle = '#8a4b14'; }
+  } else if (kind === 'waves') {
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.moveTo(xL - s, hemY + s);
+    for (let x = xL - s; x <= xR + s; x += s * 0.08) c.lineTo(x, hemY - s * 0.2 + Math.sin(x / (s * 0.18) + t * 2) * s * 0.06);
+    c.lineTo(xR + s, hemY + s); c.closePath(); c.fill();
+    // a swag of pearls across the skirt
+    for (let row = 0; row < 2; row++) for (let i = 0; i <= 12; i++) {
+      const u = i / 12, x = xL + W2 * (0.1 + 0.8 * u) + sway * 0.5, y = waistY + H2 * (0.32 + row * 0.25) + Math.sin(u * Math.PI) * H2 * 0.12;
+      c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(x, y, s * 0.04, 0, TAU); c.fill(); c.stroke();
+    }
+  } else if (kind === 'moons') {
+    for (let i = 0; i < 5; i++) {
+      const x = xL + W2 * (0.15 + 0.7 * ((i * 0.37) % 1)), y = waistY + H2 * (0.2 + 0.15 * i), R = s * 0.1;
+      c.save(); c.beginPath(); c.rect(x - R * 2, y - R * 2, R * 4, R * 4); c.arc(x + R * 0.45, y - R * 0.25, R * 0.85, 0, TAU); c.clip('evenodd');
+      c.fillStyle = '#fff1a8'; c.beginPath(); c.arc(x, y, R, 0, TAU); c.fill(); c.restore();
+    }
+    c.fillStyle = '#ffffff'; for (let i = 0; i < 10; i++) { starPath(xL + W2 * ((i * 0.61) % 1), waistY + H2 * ((i * 0.43) % 1), s * 0.035, t + i); c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 3 + i); c.fill(); } c.globalAlpha = 1;
+  } else if (kind === 'butterflies') {
+    const cols = ['#ffd23f', '#4aa8ff', '#ff6fb5', '#42c98c'];
+    for (let i = 0; i < 4; i++) {
+      const x = xL + W2 * (0.2 + 0.2 * i), y = waistY + H2 * (0.35 + 0.3 * (i % 2)), w = s * 0.12, f = 0.7 + 0.3 * Math.sin(t * 6 + i);
+      c.fillStyle = cols[i]; [-1, 1].forEach((sd) => { c.beginPath(); c.ellipse(x + sd * w * 0.7 * f, y - w * 0.3, w * 0.75 * f, w * 0.6, sd * 0.5, 0, TAU); c.fill(); c.stroke(); c.beginPath(); c.ellipse(x + sd * w * 0.5 * f, y + w * 0.45, w * 0.45 * f, w * 0.38, -sd * 0.4, 0, TAU); c.fill(); c.stroke(); });
+      c.fillStyle = INK; c.beginPath(); c.ellipse(x, y, w * 0.12, w * 0.55, 0, 0, TAU); c.fill();
+    }
+  } else if (kind === 'candy') {
+    const cols = ['#ff5d73', '#ffd23f', '#4aa8ff', '#c15cff', '#42c98c'];
+    for (let i = 0; i < 14; i++) { c.fillStyle = cols[i % 5]; c.beginPath(); c.arc(xL + W2 * ((i * 0.53 + 0.05) % 1), waistY + H2 * (0.15 + ((i * 0.29) % 0.8)), s * 0.045, 0, TAU); c.fill(); }
+  }
+}
 const lerp2 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 const norm = (v) => { const d = Math.hypot(v[0], v[1]) || 1; return [v[0] / d, v[1] / d]; };
 function kidLook() { const w = Prog.wear; return { kid: true, skin: S.skin, hair: w.hair, dress: w.dress, head: w.head, back: w.back, shoes: w.shoes, wand: w.wand }; }
@@ -1516,10 +1572,11 @@ function drawFigure(F) {
       if (O.top === 'rainbow') { const cols = ['#ff5d73', '#ff9b3d', '#ffd23f', '#42c98c', '#4aa8ff', '#c15cff'], bh = (hemY - waistY + s * 0.2) / 6; cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(xL - s, waistY + i * bh - s * 0.05, (xR - xL) + s * 2, bh + 1); }); }
       if (kind === 'ball') {
         c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.moveTo(wL[0] - s * 0.1, waistY); for (let i = 0; i <= 6; i++) { const x = wL[0] - s * 0.35 + (wR[0] - wL[0] + s * 0.7) * i / 6; c.quadraticCurveTo(x - s * 0.1, waistY + th * 0.55, x, waistY + th * 0.42); } c.lineTo(wR[0] + s * 0.1, waistY); c.fill();
-        c.strokeStyle = 'rgba(200,60,130,.35)'; c.lineWidth = ow * 0.8; for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(cxw + i * s * 0.25, waistY + th * 0.5); c.quadraticCurveTo(cxw + i * s * 0.45, hemY - th * 0.4, cxw + i * hemW * 0.42 + sway, hemY); c.stroke(); }
+        c.strokeStyle = O.fold || 'rgba(200,60,130,.35)'; c.lineWidth = ow * 0.8; for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(cxw + i * s * 0.25, waistY + th * 0.5); c.quadraticCurveTo(cxw + i * s * 0.45, hemY - th * 0.4, cxw + i * hemW * 0.42 + sway, hemY); c.stroke(); }
         c.fillStyle = '#ffffff'; c.fillRect(xL - s, hemY - s * 0.12, (xR - xL) + s * 2, s * 0.14);
       }
       if (kind === 'tutu') { c.fillStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 10; i++) { c.beginPath(); c.moveTo(xL + (xR - xL) * i / 10, waistY + s * 0.05); c.lineTo(xL + (xR - xL) * (i + 0.5) / 10, hemY - s * 0.05); c.lineTo(xL + (xR - xL) * (i + 1) / 10, waistY + s * 0.05); c.fill(); } }
+      if (O.deco) dressDeco(c, O.deco, { xL, xR, waistY, hemY, cxw, s, ow, t, sway });
       if (O.stars) { seed = 77; for (let i = 0; i < 14; i++) { starPath(xL + (xR - xL) * rnd(), waistY + (hemY - waistY) * rnd(), s * (0.05 + rnd() * 0.05), t * 0.5 + i); c.fillStyle = `rgba(255,215,80,${0.6 + 0.4 * Math.sin(t * 3 + i)})`; c.fill(); } }
       c.fillStyle = 'rgba(255,255,255,.7)'; seed = 5; for (let i = 0; i < 8; i++) { c.beginPath(); c.arc(xL + (xR - xL) * rnd(), waistY + (hemY - waistY) * rnd(), s * 0.025, 0, TAU); c.fill(); }
       c.restore();
@@ -1956,6 +2013,7 @@ function drawDressup(L, now) {
     const hv = G.du.hover[b.key] || 0;
     if (b.kind === 'cat') drawBubble(b, hv, now, { cols: ['#a83d8f', '#ffb8e3'], icon: b.slot.icon, label: b.slot.name, active: G.du.cat === b.slot.id, small: true });
     else if (b.kind === 'done') drawBubble(b, hv, now, { cols: ['#1f9e6a', '#8ff0be'], icon: '🌈', label: 'Let’s play!', small: true });
+    else if (b.kind === 'more') drawBubble(b, hv, now, { cols: ['#ffb21f', '#ffe9a8'], icon: '➡️' });
     else drawBubble(b, hv, now, { cols: ['#f3e6ff', '#ffffff'], draw: (x, y, r) => drawOptionPreview(b.slot, b.it.id, x, y, r, now), locked: b.locked, need: b.it.need, check: Prog.wear[b.slot] === b.it.id, shakeKey: b.key });
   });
   if (!live(kid, now) && !window.__fakePoses) bigText('Step back so I can see all of you!', W / 2, H * 0.55, Math.min(W, H) * 0.06, '#ffd23f');
