@@ -176,9 +176,9 @@ video#cam { display: block; width: 100%; height: 100%; object-fit: cover; border
           <button data-v="user">Front camera</button>
         </div>
         <div class="camprev"><video id="prev" playsinline muted></video><span id="camlabel">Tap Show the camera to check the view</span></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="act" id="camtest">Show the camera</button><button class="act alt" id="camnext">Next lens</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="act" id="camtest">Show the camera</button><button class="act" id="camwide">Find the widest lens</button><button class="act alt" id="camnext">Next lens</button></div>
         <p class="note" id="trackline"></p>
-        <p class="note">Too zoomed in? Try the front camera, or tap Next lens until her whole body fits from 2 metres. Some phones have a wide lens on the back.</p>
+        <p class="note">Set the phone where it will stay, tap Find the widest lens, then stand where she plays. It tries every lens facing that way and keeps the one that shows the most of the room. Next lens lets you pick by hand.</p>
       </div>
       <div class="card">
         <h3>Casting delay</h3>
@@ -226,7 +226,9 @@ video#cam { display: block; width: 100%; height: 100%; object-fit: cover; border
 const GRACIE = 'https://soundcloud.com/user-923857480';
 const VERSION = '1.5.0';
 const MP = window.__MP || `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}`;
-const MODEL = window.__MODEL || 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+// two body trackers: the fast one everyone starts on, and a stronger one the game moves to when the phone has time to spare
+const MODELS = window.__MODELS || { lite: window.__MODEL || 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+  full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task' };
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 const saved = load('rh-settings', {});
@@ -464,7 +466,8 @@ const SC = {
 // failing is swapped for the CPU.
 const video = $('cam');
 let landmarker = null, camStream = null, camTrack = null, poseReady = false, lastVT = -1, lastDetect = 0;
-const TR = { worker: null, busy: false, mode: 'none', fails: 0, sentAt: 0, ms: 0, cpu: false, restarting: false };
+const TR = { worker: null, busy: false, mode: 'none', fails: 0, sentAt: 0, ms: 0, cpu: false, restarting: false, model: S.model === 'full' ? 'full' : 'lite', check: S.model === 'full' ? 'verify' : 'try' };
+const MODEL_NOW = () => MODELS[TR.model] || MODELS.lite;
 const P = [mkPlayer(0), mkPlayer(1)];
 function mkPlayer(i) { return { slm: null, sd: null, smT: 0, slift: 0, id: i, seen: 0, lm: null, x: 0.5, base: null, torso: 0.2, lift: 0, lastY: null, lastSh: null, sox: null, hopAt: 0, jumps: [], punches: [], punchOut: [false, false], kicks: [], kickUp: false, dizzyUntil: 0, arm: 0.3, size2: null, handsUp: false, handsAt: 0, lane: 1, jumpFlash: 0, span: null, tilt: 0, joy: 0, glow: 0, xf: null, pw: [null, null], blinkAt: 0 }; }
 
@@ -512,7 +515,7 @@ function startWorker() {
     const to = setTimeout(() => end(false), 30000);
     w.onmessage = (e) => { const m = e.data; if (m.type === 'ready') { TR.worker = w; TR.mode = m.gpu ? 'worker-gpu' : 'worker-cpu'; TR.busy = false; TR.fails = 0; w.onmessage = onWorkerMsg; end(true); } else if (m.type === 'fail') end(false); };
     w.onerror = () => end(false);
-    w.postMessage({ type: 'init', mp: MP, model: MODEL, numPoses: NP(), cpu: TR.cpu });
+    w.postMessage({ type: 'init', mp: MP, model: MODEL_NOW(), numPoses: NP(), cpu: TR.cpu });
   });
 }
 function onWorkerMsg(e) {
@@ -521,12 +524,34 @@ function onWorkerMsg(e) {
   if (m.err || !m.poses) { if (++TR.fails > 20) restartTracking(); return; }
   TR.fails = 0; TR.n = (TR.n || 0) + 1;
   if (TR.n === 40 && !TR.tuned) tune();
+  else if (TR.n >= 60 && TR.tuned && TR.check !== 'done' && CALM()) modelCheck();
   if (camStream) handlePoses(m.poses, m.t);
 }
 async function tune() {
   if (TR.mode === 'worker-gpu' && TR.ms > 45) { TR.gpuMs = TR.ms; TR.cpu = true; TR.ms = 0; TR.n = 0; await swapWorker(); }
   else if (TR.mode === 'worker-cpu' && TR.gpuMs && TR.ms > TR.gpuMs) { TR.tuned = true; TR.cpu = false; TR.ms = 0; TR.n = 0; await swapWorker(); }
   else TR.tuned = true;
+}
+// calm moments only: the switch pauses tracking for a second or two while the stronger tracker loads
+const CALM = () => ['hub', 'title', 'setup', 'end', 'tap'].includes(G.mode);
+async function modelCheck() {
+  if (TR.checking) return; TR.checking = true;
+  if (TR.check === 'try') {
+    // plenty of headroom on the fast tracker: try the stronger one
+    if (TR.ms < 18) { TR.liteMs = TR.ms; TR.model = 'full'; TR.check = 'verify'; TR.ms = 0; TR.n = 0; if (!(await swapModel())) { TR.model = 'lite'; TR.check = 'done'; S.model = 'lite'; saveS(); await swapModel(); } }
+    else { TR.check = 'done'; S.model = 'lite'; saveS(); }
+  } else if (TR.check === 'verify') {
+    // the stronger tracker has to keep up comfortably, or we go back
+    if (TR.ms > 30) { TR.model = 'lite'; S.model = 'lite'; TR.ms = 0; TR.n = 0; await swapModel(); }
+    else S.model = 'full';
+    TR.check = 'done'; saveS(); updateSetup();
+  }
+  TR.checking = false;
+}
+async function swapModel() {
+  if (TR.worker) { const old = TR.worker; TR.worker = null; old.terminate(); TR.busy = false; if (await startWorker()) return true; TR.noWorker = true; }
+  if (landmarker) { try { landmarker.close(); } catch { /* gone */ } landmarker = null; }
+  poseReady = false; return startPose();
 }
 async function swapWorker() { const old = TR.worker; TR.worker = null; if (old) old.terminate(); TR.busy = false; if (!(await startWorker())) { poseReady = false; TR.noWorker = true; await startPose(); } }
 async function restartTracking() {
@@ -542,7 +567,7 @@ async function startPose() {
   try {
     const { FilesetResolver, PoseLandmarker } = await import(MP + '/vision_bundle.mjs');
     const files = await FilesetResolver.forVisionTasks(MP + '/wasm');
-    const opts = (delegate) => ({ baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: NP(), minPoseDetectionConfidence: 0.45, minPosePresenceConfidence: 0.45, minTrackingConfidence: 0.45 });
+    const opts = (delegate) => ({ baseOptions: { modelAssetPath: MODEL_NOW(), delegate }, runningMode: 'VIDEO', numPoses: NP(), minPoseDetectionConfidence: 0.45, minPosePresenceConfidence: 0.45, minTrackingConfidence: 0.45 });
     landmarker = null;
     if (!TR.cpu) { try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); TR.mode = 'page-gpu'; } catch { /* use the CPU */ } }
     if (!landmarker) { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); TR.mode = 'page-cpu'; }
@@ -561,7 +586,7 @@ function trackFrame(now) {
     let poses = null; const t0 = performance.now();
     try { poses = landmarker.detectForVideo(video, now).landmarks; TR.fails = 0; } catch { if (++TR.fails > 20) restartTracking(); }
     TR.ms = TR.ms ? TR.ms * 0.9 + (performance.now() - t0) * 0.1 : performance.now() - t0;
-    TR.n = (TR.n || 0) + 1; if (TR.n === 40 && TR.mode === 'page-gpu' && TR.ms > 45) { TR.noWorker = true; restartTracking(); }
+    TR.n = (TR.n || 0) + 1; if (TR.n === 40 && TR.mode === 'page-gpu' && TR.ms > 45) { TR.noWorker = true; restartTracking(); } else if (TR.n >= 60 && TR.check !== 'done' && CALM()) modelCheck();
     if (poses) handlePoses(poses, now);
   }
 }
@@ -2154,7 +2179,7 @@ function updateSetup() {
   $('modenote').textContent = MODENOTES[S.mode]; $('skin2box').style.display = S.mode === 'duo' ? '' : 'none';
   $('nameinp').value = S.name; $('whoname').textContent = S.name; $('linkinp').value = S.link || '';
   $('linkinp').style.display = S.src === 'link' ? 'block' : 'none';
-  if ($('trackline')) $('trackline').textContent = TR.mode === 'none' ? '' : `Tracking: ${({ 'worker-gpu': 'background, graphics chip', 'worker-cpu': 'background, processor', 'page-gpu': 'on the page, graphics chip', 'page-cpu': 'on the page, processor' })[TR.mode]}, ${Math.round(TR.ms)} ms a frame.`;
+  if ($('trackline')) $('trackline').textContent = TR.mode === 'none' ? '' : `Tracking: ${({ 'worker-gpu': 'background, graphics chip', 'worker-cpu': 'background, processor', 'page-gpu': 'on the page, graphics chip', 'page-cpu': 'on the page, processor' })[TR.mode]}, ${TR.model === 'full' ? 'stronger tracker' : 'fast tracker'}, ${Math.round(TR.ms)} ms a frame.`;
   $('latline').textContent = S.lat == null ? 'Not checked yet. Using a normal guess.' : 'Learned delay: ' + S.lat + ' ms.';
   const open = WORLDS.filter((w) => Prog.stars >= w.need).length;
   $('progline').textContent = `${Prog.stars} stars, ${Prog.stickers.length} of ${WORLDS.length * 4} stickers, ${open} of ${WORLDS.length} worlds.`;
@@ -2177,6 +2202,34 @@ async function camTest() {
   $('camlabel').textContent = `Lens ${i + 1} of ${list.length}${facing ? ', ' + facing : ''}${list[i] && list[i].label ? ' (' + list[i].label + ')' : ''}`;
 }
 $('camtest').onclick = camTest;
+// try each lens facing the chosen way with a grown-up standing in her spot; the lens where they look smallest sees the most room
+async function findWideLens() {
+  if (G.finding) return; G.finding = true; const btn = $('camwide'), lab = $('camlabel'), before = S.camId; btn.disabled = true;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), pv = $('prev');
+  try {
+    if (!(await startCamera()) || !(await startPose())) { lab.textContent = 'The camera or body tracking would not start.'; return; }
+    pv.srcObject = camStream; pv.play().catch(() => {});
+    const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+    for (let c = 8; c > 0; c--) { lab.textContent = `Stand where she plays, about 2 metres back. Starting in ${c}…`; if (c <= 3) Voice.say(String(c), true); await wait(1000); }
+    const found = [];
+    for (let i = 0; i < list.length; i++) {
+      stopCamera(); S.camId = list[i].deviceId;
+      if (!(await startCamera())) continue;
+      const set = camTrack.getSettings ? camTrack.getSettings() : {};
+      if (set.facingMode && set.facingMode !== S.cam) continue;
+      pv.srcObject = camStream; pv.play().catch(() => {}); lab.textContent = `Trying lens ${i + 1} of ${list.length}…`;
+      await wait(1000);
+      const sizes = [], t0 = performance.now();
+      while (performance.now() - t0 < 1600) { await wait(80); const pl = P[0]; if (pl.lm && performance.now() - pl.seen < 300) { const lm = pl.lm; sizes.push((lm[23].y + lm[24].y - lm[11].y - lm[12].y) / 2); } }
+      if (sizes.length >= 5) { sizes.sort((a, b) => a - b); found.push({ id: list[i].deviceId, n: i + 1, size: sizes[sizes.length >> 1] }); }
+    }
+    stopCamera();
+    if (!found.length) { S.camId = before; saveS(); await camTest(); lab.textContent = 'Could not see anyone. Stand in full view and try again.'; return; }
+    found.sort((a, b) => a.size - b.size); S.camId = found[0].id; saveS(); await camTest();
+    lab.textContent = found.length > 1 ? `Picked lens ${found[0].n}, the widest of ${found.length} that could see you.` : `Lens ${found[0].n} is the only one facing this way that could see you.`;
+  } finally { G.finding = false; btn.disabled = false; }
+}
+$('camwide').onclick = findWideLens;
 $('camnext').onclick = async () => {
   if (!camStream) await camTest();
   const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'); if (list.length < 2) { toast('This phone only shows one camera here.'); return; }
