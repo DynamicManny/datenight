@@ -278,7 +278,7 @@ const WARDROBE = {
     { id: 'long', name: 'long princess hair', need: 0 }, { id: 'ponytail', name: 'ponytail', need: 0 }, { id: 'bun', name: 'bun', need: 0 }],
   head: [{ id: 'none', name: 'nothing', need: 0 }, { id: 'bow', name: 'a big bow', need: 0 }, { id: 'flowers', name: 'a flower crown', need: 10 },
     { id: 'tiara', name: 'a princess tiara', need: 20 }, { id: 'unicorn', name: 'a unicorn headband', need: 150 }, { id: 'crown', name: 'a royal crown', need: 280 }],
-  back: [{ id: 'none', name: 'nothing', need: 0 }, { id: 'wings', name: 'butterfly wings', need: 50 }, { id: 'cape', name: 'a star cape', need: 125 }, { id: 'fairy', name: 'fairy wings', need: 210 }],
+  back: [{ id: 'none', name: 'nothing', need: 0 }, { id: 'wings', name: 'butterfly wings', need: 0 }, { id: 'cape', name: 'a star cape', need: 125 }, { id: 'fairy', name: 'fairy wings', need: 210 }],
   shoes: [{ id: 'plain', name: 'party shoes', need: 0 }, { id: 'slippers', name: 'glass slippers', need: 30 }, { id: 'sparkle', name: 'sparkle shoes', need: 75 }, { id: 'boots', name: 'adventure boots', need: 170 }],
   wand: [{ id: 'none', name: 'no wand', need: 0 }, { id: 'star', name: 'a star wand', need: 15 }, { id: 'heart', name: 'a heart wand', need: 90 }, { id: 'rainbow', name: 'a rainbow wand', need: 240 }]
 };
@@ -466,7 +466,7 @@ const video = $('cam');
 let landmarker = null, camStream = null, camTrack = null, poseReady = false, lastVT = -1, lastDetect = 0;
 const TR = { worker: null, busy: false, mode: 'none', fails: 0, sentAt: 0, ms: 0, cpu: false, restarting: false };
 const P = [mkPlayer(0), mkPlayer(1)];
-function mkPlayer(i) { return { slm: null, sd: null, smT: 0, slift: 0, id: i, seen: 0, lm: null, x: 0.5, base: null, torso: 0.2, lift: 0, lastY: null, lastSh: null, jumps: [], punches: [], punchOut: [false, false], kicks: [], kickUp: false, dizzyUntil: 0, arm: 0.3, size2: null, handsUp: false, handsAt: 0, lane: 1, jumpFlash: 0, span: null, tilt: 0, joy: 0, glow: 0, xf: null, pw: [null, null], blinkAt: 0 }; }
+function mkPlayer(i) { return { slm: null, sd: null, smT: 0, slift: 0, id: i, seen: 0, lm: null, x: 0.5, base: null, torso: 0.2, lift: 0, lastY: null, lastSh: null, home: null, sox: null, hopAt: 0, jumps: [], punches: [], punchOut: [false, false], kicks: [], kickUp: false, dizzyUntil: 0, arm: 0.3, size2: null, handsUp: false, handsAt: 0, lane: 1, jumpFlash: 0, span: null, tilt: 0, joy: 0, glow: 0, xf: null, pw: [null, null], blinkAt: 0 }; }
 
 async function startCamera() {
   if (camStream) return true;
@@ -482,7 +482,7 @@ async function startCamera() {
     video.srcObject = camStream; await video.play(); return true;
   } catch (e) { toast('The camera would not start. Allow the camera and try again.', 4500); return false; }
 }
-function stopCamera() { if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; camTrack = null; const pv = $('prev'); if (pv) pv.srcObject = null; P.forEach((pl) => { pl.lm = null; pl.slm = null; pl.base = null; pl.lastY = null; pl.span = null; }); }
+function stopCamera() { if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; camTrack = null; const pv = $('prev'); if (pv) pv.srcObject = null; P.forEach((pl) => { pl.lm = null; pl.slm = null; pl.base = null; pl.lastY = null; pl.span = null; pl.home = null; }); }
 const WORKER_SRC = `
 let lm = null, ts = 0;
 self.onmessage = async (e) => {
@@ -599,7 +599,7 @@ function updatePlayer(pl, lm, now, recv = now) {
   const vy = pl.lastY === null ? 0 : (y - pl.lastY); pl.lastY = y;
   const svy = pl.lastSh === null ? 0 : (sh - pl.lastSh); pl.lastSh = sh;
   const rise = pl.base - y;
-  pl.lift = Math.max(0, rise / pl.torso);
+  if (Math.abs(vy) < pl.torso * 0.03) pl.base += (y - pl.base) * 0.06;
   if (rise < pl.torso * 0.06 && rise > -pl.torso * 0.25) pl.base += (y - pl.base) * 0.08;
   else if (rise < -pl.torso * 0.25) pl.base += (y - pl.base) * 0.02;
   const last = pl.jumps.length ? pl.jumps[pl.jumps.length - 1] : -1e9;
@@ -620,7 +620,10 @@ function updatePlayer(pl, lm, now, recv = now) {
     if (foot && !pl.kickUp) { const lastK = pl.kicks.length ? pl.kicks[pl.kicks.length - 1].t : -1e9; if (now - lastK > 400) { pl.kicks.push({ t: now, side: lm[foot].x < hpx ? -1 : 1 }); if (pl.kicks.length > 12) pl.kicks.shift(); } }
     pl.kickUp = !!foot;
   }
-  const lx = pl.x; if (pl.lane === 1) pl.lane = lx < 0.36 ? 0 : lx > 0.64 ? 2 : 1; else if (pl.lane === 0) { if (lx > 0.41) pl.lane = lx > 0.64 ? 2 : 1; } else if (lx < 0.59) pl.lane = lx < 0.36 ? 0 : 1;
+  // the middle lane is wherever she stands while the world is being introduced, so the phone does not need to be dead centre
+  if (pl.home == null) pl.home = clamp(pl.x, 0.35, 0.65); else if (G.mode === 'intro' || G.mode === 'countin' || G.mode === 'waitmusic') pl.home = clamp(pl.home + (pl.x - pl.home) * 0.05, 0.35, 0.65);
+  const lx = pl.x - pl.home, IN = 0.075, OUT = 0.045;
+  if (pl.lane === 1) pl.lane = lx < -IN ? 0 : lx > IN ? 2 : 1; else if (pl.lane === 0) { if (lx > -OUT) pl.lane = lx > IN ? 2 : 1; } else if (lx < OUT) pl.lane = lx < -IN ? 0 : 1;
 }
 const live = (pl, now) => pl.lm && (now - pl.seen < 600 || window.__fakePoses);
 function isKid(pl) {
@@ -651,7 +654,7 @@ const PLAYING = () => ['play', 'countin', 'waitmusic', 'intro'].includes(G.mode)
 // her body, mapped onto the road: feet on the pads. Smaller while playing so the notes stay in view.
 function computeXf(pl) {
   const lm = pl.slm || pl.lm, hipY = (lm[23].y + lm[24].y) / 2, shY = (lm[11].y + lm[12].y) / 2, hx = (lm[23].x + lm[24].x) / 2;
-  pl.slift += (pl.lift - pl.slift) * 0.45;
+  const hk = pl.hopAt ? (performance.now() - pl.hopAt) / 420 : 1; pl.slift = pl.id > 1 ? 0 : hk < 1 ? Math.sin(hk * Math.PI) * 0.75 : 0;
   const ank = Math.max(lm[27].v > 0.3 ? lm[27].y : 0, lm[28].v > 0.3 ? lm[28].y : 0, hipY + (hipY - shY) * 1.05);
   const span = ank - shY + 0.16; pl.span = pl.span == null ? span : pl.span + (span - pl.span) * 0.08;
   const o = P[1 - pl.id], both = NP() === 2 && pl.id < 2 && o && o.span != null && live(o, performance.now()) && G.mode !== 'dressup';
@@ -659,7 +662,10 @@ function computeXf(pl) {
   pl.size2 = pl.size2 == null || pl.id > 1 ? want : pl.size2 + (want - pl.size2) * 0.08;
   const scale = (H * pl.size2 * (both ? 1.18 : 1)) / Math.max(0.3, both ? Math.max(pl.span, o.span) : pl.span);
   const A = pl.id > 1 ? 1 : camAspect();
-  const ox = pl.id > 1 ? pl.fx : G.mode === 'dressup' ? W / 2 : W / 2 + (hx - 0.5) * GAP() * 4.2;
+  const dx = hx - (pl.home == null ? 0.5 : pl.home);
+  const tox = PLAYING() ? W / 2 + ((pl.lane - 1) + clamp(dx - (pl.lane - 1) * 0.1, -0.05, 0.05) * 3) * GAP() : W / 2 + clamp(dx / 0.1, -1.7, 1.7) * GAP();
+  pl.sox = pl.sox == null || pl.id > 1 ? tox : pl.sox + (tox - pl.sox) * 0.3;
+  const ox = pl.id > 1 ? pl.fx : G.mode === 'dressup' ? W / 2 : pl.sox;
   const foot = pl.id > 1 ? (pl.fy || PADY() + GAP() * 0.04) : G.mode === 'dressup' ? H * 0.95 : PADY() + GAP() * 0.04;
   const oy = foot - (ank - hipY) * scale - pl.slift * H * (G.mode === 'dressup' ? 0.06 : 0.16);
   const f = (p) => [ox + (p.x - hx) * scale * A, oy - (hipY - p.y) * scale];
@@ -833,6 +839,7 @@ function fallbackSong() { SC.onPlay = null; SC.stop(); $('scbox').classList.add(
 const waitFor = (fn, ms) => new Promise((res) => { const t0 = performance.now(); const go = () => { if (fn()) res(true); else if (performance.now() - t0 > ms) res(false); else setTimeout(go, 100); }; go(); });
 
 function onJump(pl, now) {
+  pl.hopAt = performance.now();
   if (G.mode === 'calib' && G.calib) G.calib.jumps.push(now);
   if (G.mode === 'end' && G.endReady && now - G.endReadyAt > 900) enterHub();
 }
@@ -1806,6 +1813,7 @@ function drawCoach(now, sNow, beatK) {
 function drawDodgeArrows(now, sNow) {
   for (const n of G.notes) {
     if (n.type !== 'dodge' || n.state !== 'live' || n.lane < 0) continue;
+    const kid = kidPlayer(); if (live(kid, now) && kid.lane !== n.lane) continue; // she is already safe
     const d = n.t - sNow; if (d > G.approach || d < -100) continue;
     const dir = n.dir || 1, [x] = notePos(n.lane, 1), y = PADY() - GAP() * 0.05, s = GAP() * 0.16, pulse = (now / 400) % 1;
     for (let i = 0; i < 3; i++) {
