@@ -270,17 +270,17 @@ const WORLDS = [
 ];
 const worldById = (id) => WORLDS.find((w) => w.id === id) || WORLDS[0];
 
-// Her wardrobe. Everything here is original; she picks it herself in the Dress Up room.
+// Her wardrobe. Everything here is original and all of it is hers from the start; she picks it herself in the Dress Up room.
 const WARDROBE = {
-  dress: [{ id: 'rainbow', name: 'rainbow dress', need: 0 }, { id: 'gown', name: 'princess gown', need: 0 }, { id: 'tutu', name: 'sparkle tutu', need: 40 },
-    { id: 'gi', name: 'karate outfit', need: 60 }, { id: 'explorer', name: 'explorer outfit', need: 170 }, { id: 'starlight', name: 'starlight gown', need: 330 }],
+  dress: [{ id: 'rainbow', name: 'rainbow dress', need: 0 }, { id: 'gown', name: 'princess gown', need: 0 }, { id: 'tutu', name: 'sparkle tutu', need: 0 },
+    { id: 'gi', name: 'karate outfit', need: 0 }, { id: 'explorer', name: 'explorer outfit', need: 0 }, { id: 'starlight', name: 'starlight gown', need: 0 }],
   hair: [{ id: 'puffs', name: 'puffs', need: 0 }, { id: 'curls', name: 'curls', need: 0 }, { id: 'braids', name: 'braids', need: 0 },
     { id: 'long', name: 'long princess hair', need: 0 }, { id: 'ponytail', name: 'ponytail', need: 0 }, { id: 'bun', name: 'bun', need: 0 }],
-  head: [{ id: 'none', name: 'nothing', need: 0 }, { id: 'bow', name: 'a big bow', need: 0 }, { id: 'flowers', name: 'a flower crown', need: 10 },
-    { id: 'tiara', name: 'a princess tiara', need: 20 }, { id: 'unicorn', name: 'a unicorn headband', need: 150 }, { id: 'crown', name: 'a royal crown', need: 280 }],
-  back: [{ id: 'none', name: 'nothing', need: 0 }, { id: 'wings', name: 'butterfly wings', need: 0 }, { id: 'cape', name: 'a star cape', need: 125 }, { id: 'fairy', name: 'fairy wings', need: 210 }],
-  shoes: [{ id: 'plain', name: 'party shoes', need: 0 }, { id: 'slippers', name: 'glass slippers', need: 30 }, { id: 'sparkle', name: 'sparkle shoes', need: 75 }, { id: 'boots', name: 'adventure boots', need: 170 }],
-  wand: [{ id: 'none', name: 'no wand', need: 0 }, { id: 'star', name: 'a star wand', need: 15 }, { id: 'heart', name: 'a heart wand', need: 90 }, { id: 'rainbow', name: 'a rainbow wand', need: 240 }]
+  head: [{ id: 'none', name: 'nothing', need: 0 }, { id: 'bow', name: 'a big bow', need: 0 }, { id: 'flowers', name: 'a flower crown', need: 0 },
+    { id: 'tiara', name: 'a princess tiara', need: 0 }, { id: 'unicorn', name: 'a unicorn headband', need: 0 }, { id: 'crown', name: 'a royal crown', need: 0 }],
+  back: [{ id: 'none', name: 'nothing', need: 0 }, { id: 'wings', name: 'butterfly wings', need: 0 }, { id: 'cape', name: 'a star cape', need: 0 }, { id: 'fairy', name: 'fairy wings', need: 0 }],
+  shoes: [{ id: 'plain', name: 'party shoes', need: 0 }, { id: 'slippers', name: 'glass slippers', need: 0 }, { id: 'sparkle', name: 'sparkle shoes', need: 0 }, { id: 'boots', name: 'adventure boots', need: 0 }],
+  wand: [{ id: 'none', name: 'no wand', need: 0 }, { id: 'star', name: 'a star wand', need: 0 }, { id: 'heart', name: 'a heart wand', need: 0 }, { id: 'rainbow', name: 'a rainbow wand', need: 0 }]
 };
 const SLOTS = [{ id: 'dress', icon: '👗', name: 'Dresses' }, { id: 'hair', icon: '💇‍♀️', name: 'Hair' }, { id: 'head', icon: '👑', name: 'Crowns' },
   { id: 'back', icon: '🦋', name: 'Wings' }, { id: 'shoes', icon: '👟', name: 'Shoes' }, { id: 'wand', icon: '🪄', name: 'Wands' }];
@@ -2151,8 +2151,8 @@ function updateSetup() {
   $('linkinp').style.display = S.src === 'link' ? 'block' : 'none';
   if ($('trackline')) $('trackline').textContent = TR.mode === 'none' ? '' : `Tracking: ${({ 'worker-gpu': 'background, graphics chip', 'worker-cpu': 'background, processor', 'page-gpu': 'on the page, graphics chip', 'page-cpu': 'on the page, processor' })[TR.mode]}, ${Math.round(TR.ms)} ms a frame.`;
   $('latline').textContent = S.lat == null ? 'Not checked yet. Using a normal guess.' : 'Learned delay: ' + S.lat + ' ms.';
-  const open = WORLDS.filter((w) => Prog.stars >= w.need).length, all = Object.values(WARDROBE).flat().filter((i) => i.need > 0), items = all.filter((i) => Prog.stars >= i.need).length;
-  $('progline').textContent = `${Prog.stars} stars, ${Prog.stickers.length} of ${WORLDS.length * 4} stickers, ${open} of ${WORLDS.length} worlds, ${items} of ${all.length} dress-up prizes.`;
+  const open = WORLDS.filter((w) => Prog.stars >= w.need).length;
+  $('progline').textContent = `${Prog.stars} stars, ${Prog.stickers.length} of ${WORLDS.length * 4} stickers, ${open} of ${WORLDS.length} worlds.`;
   mark('hairseg', Prog.wear.hair);
   $('songline').textContent = (S.mode === 'solo' ? 'On her own' : S.mode === 'duo' ? 'Both of you' : 'With a grown-up') + ` · ⭐ ${Prog.stars}`;
 }
